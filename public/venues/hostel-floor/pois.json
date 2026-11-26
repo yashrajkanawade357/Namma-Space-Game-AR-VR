@@ -1,0 +1,101 @@
+{
+  "version": 1,
+  "pois": [
+    {
+      "id": "lift-lobby",
+      "name": "Lift lobby",
+      "category": "room",
+      "aliases": ["lobby", "hall", "common area", "elevator lobby"],
+      "description": "Two lifts, room doors and the notice boards",
+      "position": [-5.2, 0, 2.0],
+      "zone": [[-11.4, -2.5], [0.7, -2.3], [0.7, 6.1], [-11.4, 6.1]]
+    },
+    {
+      "id": "lift-1",
+      "name": "Lift 1",
+      "category": "facility",
+      "aliases": ["elevator", "lift"],
+      "position": [-10.9, 1.1, 1.27]
+    },
+    {
+      "id": "lift-2",
+      "name": "Lift 2",
+      "category": "facility",
+      "aliases": ["elevator", "lift"],
+      "position": [-11.25, 1.1, 4.5]
+    },
+    {
+      "id": "lobby-room-door",
+      "name": "Lobby room door",
+      "category": "room",
+      "aliases": ["room", "door", "north door"],
+      "position": [-4.88, 1.0, -2.4]
+    },
+    {
+      "id": "notice-boards",
+      "name": "Notice boards",
+      "category": "info",
+      "aliases": ["notice board", "boards", "electrical panel", "switchboard"],
+      "position": [-3.2, 1.6, -2.3]
+    },
+    {
+      "id": "dustbin",
+      "name": "Dustbin",
+      "category": "facility",
+      "aliases": ["bin", "trash", "garbage", "waste", "red bin"],
+      "position": [-3.89, 0.5, 0.68]
+    },
+    {
+      "id": "passage",
+      "name": "Passage",
+      "category": "room",
+      "aliases": ["corridor", "hallway", "way to the stairs"],
+      "position": [3.0, 0, -1.0],
+      "zone": [[0.7, -2.2], [5.6, -2.2], [5.6, 0.3], [0.7, 0.3]]
+    },
+    {
+      "id": "passage-room-door",
+      "name": "Passage room door",
+      "category": "room",
+      "aliases": ["room", "door"],
+      "position": [2.05, 1.0, -2.0]
+    },
+    {
+      "id": "stairs",
+      "name": "Stairs",
+      "category": "exit",
+      "aliases": ["staircase", "steps", "stairway", "downstairs", "fire exit"],
+      "description": "Staircase down to the floor below",
+      "position": [4.5, 0, 1.8]
+    },
+    {
+      "id": "north-wing",
+      "name": "North wing",
+      "category": "room",
+      "aliases": ["wing", "rooms", "window corridor"],
+      "position": [9.0, 0, -3.6],
+      "zone": [[7.3, -6.2], [11.0, -6.2], [11.0, -1.0], [7.3, -1.0]]
+    },
+    {
+      "id": "wing-room-door",
+      "name": "Wing room door",
+      "category": "room",
+      "aliases": ["room", "door", "white door"],
+      "position": [10.3, 1.0, -3.3]
+    },
+    {
+      "id": "corridor-end-door",
+      "name": "Corridor end door",
+      "category": "room",
+      "aliases": ["room", "door", "east door"],
+      "position": [10.85, 1.0, -1.38]
+    },
+    {
+      "id": "wing-window",
+      "name": "Wing window",
+      "category": "item",
+      "aliases": ["window", "view"],
+      "position": [9.2, 1.5, -5.95]
+    }
+  ]
+}

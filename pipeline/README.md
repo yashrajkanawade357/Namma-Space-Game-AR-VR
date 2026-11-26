@@ -64,6 +64,42 @@ It levels and centres the cloud, generates the collision model from it (a floor 
 facing across the room. A mesh or splat export of the same scan still looks better; use this when that is
 all there is.
 
+## Stitch two scans into one venue
+
+A phone scan covers one area well. For a multi-room venue, scan the spaces separately, each overlapping the
+next a little (a shared doorway or a strip of the same room), then stitch them:
+
+```bash
+node pipeline/stitch-scans.mjs captures/lobby.glb captures/corridor.glb captures/floor.glb
+node pipeline/clean-mesh.mjs captures/floor.glb public/venues/floor/floor.glb --triangles 300000 --texture 4096
+```
+
+It works from the scans alone, Scaniverse or Polycam GLB (both Y-up, metres): it finds each floor and puts it
+at y = 0, then turns and shifts the second scan until its walls at body height line up with the first scan's,
+searching every heading and refining to 0.1° and 1 cm. Split one real scan into two overlapping pieces, turn one
+by 37° and lift it 40 cm, and it puts it back within 2.4 cm. If two scans barely overlap, give it a rough
+placement to search around: `--hint x,z,headingDeg` (in the first scan's coordinates).
+
+## Fill holes and gaps
+
+Phone scans leave gaps where the camera never pointed: most of a ceiling, a strip of wall above a door, a
+patch of shiny floor. In the viewer those show the background. After `clean-mesh.mjs`:
+
+```bash
+node pipeline/fill-holes.mjs public/venues/home/home.glb public/venues/home/home.glb --venue public/venues/home/venue.json
+```
+
+- **Loose fragments** under 0.25 m² (floating slivers) are removed.
+- **Small holes** (perimeter up to 4 m) are closed, coloured from the scan's texture around their edge.
+- **A backdrop shell** covers the big gaps from behind: a floor just under the lowest scanned point of each
+  20 cm cell, a ceiling just above the highest, and walls just outside everything scanned, in the scan's
+  own floor, tile, paint and ceiling colours. Real surfaces always stay in front, so it only shows through
+  gaps. It's marked visual-only: walking and routing ignore it. `--venue` makes it follow the venue's floor
+  patches, so a patched passage gets a floor instead of a wall.
+
+On the hostel floor scan this closed 48 small holes and replaced the white voids in the ceiling and walls
+with matching surfaces, with no change to what you can walk through. `--no-shell` skips the shell.
+
 ## Places (pois.json)
 
 Each venue can have `public/venues/<venue>/pois.json`. Tag it with the editor

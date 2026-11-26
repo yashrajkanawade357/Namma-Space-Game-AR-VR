@@ -19,6 +19,8 @@ export function buildCollider(root: THREE.Object3D, cleanup?: CleanupZone[]): TH
   root.traverse((obj) => {
     const mesh = obj as THREE.Mesh;
     if (!mesh.isMesh || !mesh.geometry?.attributes.position) return;
+    // The backdrop shell from pipeline/fill-holes.mjs is for looks only; nobody walks into it.
+    if (mesh.userData.doorwayVisualOnly) return;
     const g = mesh.geometry.index ? mesh.geometry.toNonIndexed() : mesh.geometry.clone();
     for (const name of Object.keys(g.attributes)) if (name !== "position") g.deleteAttribute(name);
     g.applyMatrix4(mesh.matrixWorld);

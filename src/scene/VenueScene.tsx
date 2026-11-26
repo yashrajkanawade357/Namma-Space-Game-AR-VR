@@ -54,6 +54,11 @@ async function loadColliderSource(venue: VenueConfig, maxAnisotropy: number, onP
         m.dispose();
         return new THREE.MeshBasicMaterial({ map: std.map, side: THREE.DoubleSide, toneMapped: false });
       }
+      // Hole patches and the backdrop shell (pipeline/fill-holes.mjs) carry scan colours per vertex.
+      if (baked && mesh.geometry.attributes.color) {
+        m.dispose();
+        return new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide, toneMapped: false });
+      }
       // Lit fallback: exports often skip normals and leave glTF's default metalness of 1,
       // which renders black without an environment map.
       if (!mesh.geometry.attributes.normal) mesh.geometry.computeVertexNormals();

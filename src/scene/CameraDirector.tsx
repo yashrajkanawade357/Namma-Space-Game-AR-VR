@@ -43,8 +43,10 @@ export function CameraDirector({ bounds }: { bounds: THREE.Box3 }) {
   }, [bounds]);
 
   // From above, any scanned ceiling hides the room; cut it away while the camera is up there.
+  // Venues keep the floor at y = 0, so the cut never goes above 2.2 m, even when stairs or a lower
+  // landing stretch the scan's bounds downwards.
   const ceilingCut = useMemo(
-    () => [new THREE.Plane(new THREE.Vector3(0, -1, 0), bounds.min.y + Math.max(1.8, room.height - 0.45))],
+    () => [new THREE.Plane(new THREE.Vector3(0, -1, 0), Math.min(2.2, bounds.min.y + Math.max(1.8, room.height - 0.45)))],
     [bounds, room.height],
   );
   useEffect(() => () => void (gl.clippingPlanes = []), [gl]);

@@ -19,6 +19,8 @@ async function venueCollider(id: string): Promise<{ venue: VenueConfig; collider
   for (const node of doc.getRoot().listNodes()) {
     const mesh = node.getMesh();
     if (!mesh) continue;
+    // The viewer leaves the backdrop shell (pipeline/fill-holes.mjs) out of collision; so does this.
+    if ((node.getExtras() as { doorwayVisualOnly?: boolean }).doorwayVisualOnly) continue;
     for (const prim of mesh.listPrimitives()) {
       const g = new THREE.BufferGeometry();
       g.setAttribute("position", new THREE.BufferAttribute(prim.getAttribute("POSITION")!.getArray() as Float32Array, 3));
@@ -58,7 +60,7 @@ function floorArea(positions: Float32Array, indices: Uint32Array) {
   return area;
 }
 
-for (const id of ["hostel", "classroom"]) {
+for (const id of ["hostel", "classroom", "hostel-floor"]) {
   describe.runIf(existsSync(`public/venues/${id}/venue.json`))(`navmesh on the ${id} scan`, () => {
     it("builds a walkable floor, and every tagged place can be reached from the entrance", async () => {
       const { venue, collider } = await venueCollider(id);
