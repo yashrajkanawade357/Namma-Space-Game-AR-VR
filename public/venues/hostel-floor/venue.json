@@ -1,12 +1,12 @@
 {
   "id": "hostel-floor",
   "name": "Hostel floor",
-  "subtitle": "Lift lobby, passage, stairs and north wing · Scaniverse scan, 23 m × 12.6 m",
+  "subtitle": "Lift lobby, passage, a hostel room, stairs and north wing · Scaniverse scans",
   "collider": {
     "url": "hostel-floor.glb",
     "position": [
       0,
-      -0.25,
+      0,
       0
     ]
   },
@@ -20,6 +20,17 @@
       "size": [
         5.2,
         2.3
+      ]
+    },
+    {
+      "position": [
+        2.05,
+        -0.05,
+        -2.3
+      ],
+      "size": [
+        0.95,
+        0.9
       ]
     }
   ],
@@ -44,6 +55,27 @@
         ]
       ],
       "below": 1.0
+    },
+    {
+      "zone": [
+        [
+          1.6,
+          -2.7
+        ],
+        [
+          2.5,
+          -2.7
+        ],
+        [
+          2.5,
+          -1.95
+        ],
+        [
+          1.6,
+          -1.95
+        ]
+      ],
+      "below": 2.2
     }
   ],
   "barriers": [

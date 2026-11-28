@@ -2,6 +2,7 @@
 // Stitches a second scan (e.g. a corridor) onto a first one (e.g. a lobby) into one multi-room GLB.
 //
 //   node pipeline/stitch-scans.mjs <base.glb> <add.glb> <out.glb> [--hint x,z,yawDeg] [--radius 4]
+//   node pipeline/stitch-scans.mjs <base.glb> <add.glb> <out.glb> --anchor ax,az --at x,z --yaw deg
 //
 // Both scans come off the phone Y-up in metres, so only the floor height, a turn about the vertical
 // and a shift along the floor are unknown. The script:
@@ -14,7 +15,7 @@
 // --hint narrows the search to around a rough placement (metres and degrees in the base scan's frame),
 // for scans that overlap too little to match on their own.
 import { NodeIO } from "@gltf-transform/core";
-import { mergeDocuments, unpartition } from "@gltf-transform/functions";
+import { clearNodeTransform, mergeDocuments, unpartition } from "@gltf-transform/functions";
 import * as THREE from "three";
 
 const args = process.argv.slice(2);
@@ -174,61 +175,73 @@ const floorA = floorHeight(TA);
 console.log(`Base  ${baseFile}: ${(TB.length / 9).toLocaleString()} triangles, floor at y = ${floorB.toFixed(2)}`);
 console.log(`Add   ${addFile}: ${(TA.length / 9).toLocaleString()} triangles, floor at y = ${floorA.toFixed(2)}`);
 
-// --- 2. Wall outlines ----------------------------------------------------------------------------------
-const PB = wallPoints(TB, floorB);
-let PA = wallPoints(TA, floorA, 0.03, 6000);
-// Centre the added scan's outline so a turn happens about its middle.
-let cx = 0, cz = 0;
-for (let i = 0; i < PA.length; i += 2) { cx += PA[i]; cz += PA[i + 1]; }
-cx /= PA.length / 2; cz /= PA.length / 2;
-PA = PA.map((v, i) => (i % 2 ? v - cz : v - cx));
-const field = distanceField(PB);
-console.log(`Walls ${(PB.length / 2).toLocaleString()} base points, ${(PA.length / 2).toLocaleString()} added points`);
+// Manual placement for scans that don't overlap (a room behind a door): --anchor is a point in the
+// added scan's own coordinates (e.g. its door), --at where it should land in the base scan, --yaw the turn.
+const anchor = opt("anchor")?.split(",").map(Number);
+const at = opt("at")?.split(",").map(Number);
+let fit, cx, cz;
+if (anchor && at && opt("yaw") !== undefined) {
+  [cx, cz] = anchor;
+  fit = { deg: Number(opt("yaw")), tx: at[0], tz: at[1], fine: NaN };
+  console.log(`Place (${cx}, ${cz}) of the added scan at (${fit.tx}, ${fit.tz}), turned ${fit.deg}°`);
+} else {
+  // --- 2. Wall outlines ----------------------------------------------------------------------------------
+  const PB = wallPoints(TB, floorB);
+  let PA = wallPoints(TA, floorA, 0.03, 6000);
+  // Centre the added scan's outline so a turn happens about its middle.
+  cx = 0;
+    cz = 0;
+  for (let i = 0; i < PA.length; i += 2) { cx += PA[i]; cz += PA[i + 1]; }
+  cx /= PA.length / 2; cz /= PA.length / 2;
+  PA = PA.map((v, i) => (i % 2 ? v - cz : v - cx));
+  const field = distanceField(PB);
+  console.log(`Walls ${(PB.length / 2).toLocaleString()} base points, ${(PA.length / 2).toLocaleString()} added points`);
 
-// --- 3. Coarse search ------------------------------------------------------------------------------------
-const t0 = Date.now();
-const { minX, maxX, minZ, maxZ } = field.bounds;
-const candidates = [];
-const yawRange = hint ? [hint[2] - 30, hint[2] + 30] : [0, 358];
-for (let deg = yawRange[0]; deg <= yawRange[1]; deg += 2) {
-  const yaw = THREE.MathUtils.degToRad(deg);
-  let best = { s: -1 };
-  const xs = hint ? [hint[0] - radius, hint[0] + radius] : [minX - radius, maxX + radius];
-  const zs = hint ? [hint[1] - radius, hint[1] + radius] : [minZ - radius, maxZ + radius];
-  for (let tx = xs[0]; tx <= xs[1]; tx += 0.25)
-    for (let tz = zs[0]; tz <= zs[1]; tz += 0.25) {
-      const s = score(field, PA, yaw, tx, tz, 0.2, 12);
-      if (s > best.s) best = { s, deg, tx, tz };
-    }
-  candidates.push(best);
-}
-candidates.sort((a, b) => b.s - a.s);
-console.log(`Search ${((Date.now() - t0) / 1000).toFixed(1)} s; best headings:`, candidates.slice(0, 4).map((c) => `${c.deg}° ${(c.s * 100).toFixed(0)}%`).join(", "));
-
-// --- 4. Refine the best few, keep the winner -------------------------------------------------------------
-let fit = null;
-for (const c0 of candidates.slice(0, 4)) {
-  let c = { ...c0 };
-  for (const [dDeg, dT, tol] of [[1, 0.1, 0.12], [0.25, 0.02, 0.06], [0.1, 0.01, 0.04]]) {
-    let best = { ...c, s: score(field, PA, THREE.MathUtils.degToRad(c.deg), c.tx, c.tz, tol) };
-    for (let deg = c.deg - 4 * dDeg; deg <= c.deg + 4 * dDeg + 1e-9; deg += dDeg)
-      for (let tx = c.tx - 5 * dT; tx <= c.tx + 5 * dT + 1e-9; tx += dT)
-        for (let tz = c.tz - 5 * dT; tz <= c.tz + 5 * dT + 1e-9; tz += dT) {
-          const s = score(field, PA, THREE.MathUtils.degToRad(deg), tx, tz, tol, 2);
-          if (s > best.s) best = { deg, tx, tz, s };
-        }
-    c = best;
+  // --- 3. Coarse search ------------------------------------------------------------------------------------
+  const t0 = Date.now();
+  const { minX, maxX, minZ, maxZ } = field.bounds;
+  const candidates = [];
+  const yawRange = hint ? [hint[2] - 30, hint[2] + 30] : [0, 358];
+  for (let deg = yawRange[0]; deg <= yawRange[1]; deg += 2) {
+    const yaw = THREE.MathUtils.degToRad(deg);
+    let best = { s: -1 };
+    const xs = hint ? [hint[0] - radius, hint[0] + radius] : [minX - radius, maxX + radius];
+    const zs = hint ? [hint[1] - radius, hint[1] + radius] : [minZ - radius, maxZ + radius];
+    for (let tx = xs[0]; tx <= xs[1]; tx += 0.25)
+      for (let tz = zs[0]; tz <= zs[1]; tz += 0.25) {
+        const s = score(field, PA, yaw, tx, tz, 0.2, 12);
+        if (s > best.s) best = { s, deg, tx, tz };
+      }
+    candidates.push(best);
   }
-  c.fine = score(field, PA, THREE.MathUtils.degToRad(c.deg), c.tx, c.tz, 0.05);
-  if (!fit || c.fine > fit.fine) fit = c;
+  candidates.sort((a, b) => b.s - a.s);
+  console.log(`Search ${((Date.now() - t0) / 1000).toFixed(1)} s; best headings:`, candidates.slice(0, 4).map((c) => `${c.deg}° ${(c.s * 100).toFixed(0)}%`).join(", "));
+
+  // --- 4. Refine the best few, keep the winner -------------------------------------------------------------
+  fit = null;
+  for (const c0 of candidates.slice(0, 4)) {
+    let c = { ...c0 };
+    for (const [dDeg, dT, tol] of [[1, 0.1, 0.12], [0.25, 0.02, 0.06], [0.1, 0.01, 0.04]]) {
+      let best = { ...c, s: score(field, PA, THREE.MathUtils.degToRad(c.deg), c.tx, c.tz, tol) };
+      for (let deg = c.deg - 4 * dDeg; deg <= c.deg + 4 * dDeg + 1e-9; deg += dDeg)
+        for (let tx = c.tx - 5 * dT; tx <= c.tx + 5 * dT + 1e-9; tx += dT)
+          for (let tz = c.tz - 5 * dT; tz <= c.tz + 5 * dT + 1e-9; tz += dT) {
+            const s = score(field, PA, THREE.MathUtils.degToRad(deg), tx, tz, tol, 2);
+            if (s > best.s) best = { deg, tx, tz, s };
+          }
+      c = best;
+    }
+    c.fine = score(field, PA, THREE.MathUtils.degToRad(c.deg), c.tx, c.tz, 0.05);
+    if (!fit || c.fine > fit.fine) fit = c;
+  }
+  const second = candidates.find((c) => Math.abs(((c.deg - fit.deg + 540) % 360) - 180) > 20);
+  console.log(
+    `Fit   heading ${fit.deg.toFixed(2)}°, shift (${fit.tx.toFixed(2)}, ${fit.tz.toFixed(2)}) m: ` +
+      `${(fit.fine * 100).toFixed(0)}% of the added walls sit within 5 cm of the base walls` +
+      (second ? ` (next-best heading ${second.deg}° only ${(second.s * 100).toFixed(0)}% at 20 cm)` : ""),
+  );
+  if (fit.fine < 0.15) console.warn("  ! Weak overlap: check the result in the viewer, or pass --hint x,z,yawDeg.");
 }
-const second = candidates.find((c) => Math.abs(((c.deg - fit.deg + 540) % 360) - 180) > 20);
-console.log(
-  `Fit   heading ${fit.deg.toFixed(2)}°, shift (${fit.tx.toFixed(2)}, ${fit.tz.toFixed(2)}) m: ` +
-    `${(fit.fine * 100).toFixed(0)}% of the added walls sit within 5 cm of the base walls` +
-    (second ? ` (next-best heading ${second.deg}° only ${(second.s * 100).toFixed(0)}% at 20 cm)` : ""),
-);
-if (fit.fine < 0.15) console.warn("  ! Weak overlap: check the result in the viewer, or pass --hint x,z,yawDeg.");
 
 // --- 5. Merge: base floor to y = 0, added scan turned, shifted and floored onto it --------------------
 const yaw = THREE.MathUtils.degToRad(fit.deg);
@@ -263,6 +276,13 @@ for (const scene of base.getRoot().listScenes()) {
   scene.dispose();
 }
 base.getRoot().setDefaultScene(baseScene);
+// Bake every node's transform into its vertices, so later steps (clean-mesh, fill-holes) see one frame.
+// clearNodeTransform pushes a node's transform down into its children and mesh, so go top-down.
+const bake = (node) => {
+  clearNodeTransform(node);
+  node.listChildren().forEach(bake);
+};
+baseScene.listChildren().forEach(bake);
 await base.transform(unpartition()); // a GLB holds a single binary buffer
 await io.write(outFile, base);
 

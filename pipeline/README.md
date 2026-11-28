@@ -80,6 +80,18 @@ searching every heading and refining to 0.1° and 1 cm. Split one real scan into
 by 37° and lift it 40 cm, and it puts it back within 2.4 cm. If two scans barely overlap, give it a rough
 placement to search around: `--hint x,z,headingDeg` (in the first scan's coordinates).
 
+Scans that don't overlap at all, like a room scanned from inside its closed door, are placed by hand: a point
+in the second scan (its door) goes to a point in the first (the matching door, one wall thickness away),
+turned by a heading. The hostel room was added to the hostel floor this way:
+
+```bash
+node pipeline/stitch-scans.mjs floor.glb public/venues/hostel/hostel.glb floor-and-room.glb --anchor -0.82,-1.394 --at 2.05,-2.35 --yaw 137
+```
+
+Then open the doorway for walking with a small `cleanup` zone over both door leaves and a floor patch across
+the threshold (see the hostel floor's `venue.json`). Every output has its transforms baked into the
+vertices and its floor at y = 0.
+
 ## Fill holes and gaps
 
 Phone scans leave gaps where the camera never pointed: most of a ceiling, a strip of wall above a door, a

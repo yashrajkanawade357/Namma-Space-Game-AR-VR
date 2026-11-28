@@ -387,8 +387,8 @@ and open `http://localhost:4173/`.
 
 | URL (after `/experience/`) | Description |
 |---|---|
-| *(none)* | **Hostel room**: Scaniverse scan, the default venue, 5 places tagged |
-| `?venue=hostel-floor` | **Hostel floor**, multi-room: lift lobby, passage, stairs and north wing (23 m × 12.6 m), 13 places including both lifts, room doors and the stairs. Gaps filled by `fill-holes.mjs` |
+| *(none)* or `?venue=hostel-floor` | **Hostel floor**, the default, multi-room: lift lobby, passage, the hostel room (stitched in behind the passage door with `stitch-scans.mjs`), stairs and north wing. 18 places including both lifts, both beds, the stairs. Gaps filled by `fill-holes.mjs` |
+| `?venue=hostel` | **Hostel room** on its own: the Round 1 scan, 5 places tagged |
 | `?venue=classroom` | Classroom: a second Scaniverse scan, 9.6 m × 9.2 m, 7 places (entrance, smart board, seating blocks…) |
 | `?venue=demo` | Procedural flat with a living room, kitchen and bedroom, 12 places: the easiest way to see routing around walls |
 | `?venue=katpadi` | The same capture shown as a Gaussian splat |
