@@ -388,6 +388,7 @@ and open `http://localhost:4173/`.
 | URL (after `/experience/`) | Description |
 |---|---|
 | *(none)* or `?venue=hostel-floor` | **Hostel floor**, the default, multi-room: lift lobby, passage, the hostel room (stitched in behind the passage door with `stitch-scans.mjs`), stairs and north wing. 18 places including both lifts, both beds, the stairs. Gaps filled by `fill-holes.mjs` |
+| `?venue=house-room` | **House room**: one bedroom in fine detail (262k triangles, 8K texture on desktop), two scans of it merged with `stitch-scans.mjs --fill-gaps`, 10 places (bed, wardrobes, study desk, doors…). Also in the venue menu: click the venue's name in the top bar |
 | `?venue=hostel` | **Hostel room** on its own: the Round 1 scan, 5 places tagged |
 | `?venue=classroom` | Classroom: a second Scaniverse scan, 9.6 m × 9.2 m, 7 places (entrance, smart board, seating blocks…) |
 | `?venue=demo` | Procedural flat with a living room, kitchen and bedroom, 12 places: the easiest way to see routing around walls |
@@ -396,6 +397,8 @@ and open `http://localhost:4173/`.
 | `?venue=<id>` | Any folder in `public/venues/<id>/` |
 | `&poi=<id>` | Opens straight into directions to that place, e.g. `?venue=demo&poi=bedroom` |
 | `&edit=1` | Tagging editor for that venue's places |
+
+The menu behind the venue name lists the venues in `public/venues/index.json` (`{ "venues": [{ "id", "name", "subtitle" }] }`); with fewer than two entries the name is plain text.
 
 **Checks:** `npm test` (pathfinding, search, POI validation), `npm run typecheck`, `npm run check:venue -- public/venues/<id>`.
 GitHub Actions runs all of them, plus the build, on every push.

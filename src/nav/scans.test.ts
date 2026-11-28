@@ -56,7 +56,7 @@ function floorArea(positions: Float32Array, indices: Uint32Array) {
   return area;
 }
 
-for (const id of ["hostel", "classroom", "hostel-floor"]) {
+for (const id of ["hostel", "classroom", "hostel-floor", "house-room"]) {
   describe.runIf(existsSync(`public/venues/${id}/venue.json`))(`navmesh on the ${id} scan`, () => {
     it("builds a walkable floor, and every tagged place can be reached from the entrance", async () => {
       const { venue, collider } = await venueCollider(id);

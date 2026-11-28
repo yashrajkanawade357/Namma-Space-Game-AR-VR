@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { isTouchDevice, toggleOverview, useApp, type Quality } from "../store";
+import { loadVenueList, type VenueListing } from "../venue/loadVenue";
 import type { VenueConfig } from "../venue/types";
 
 function requestWalk(canvas: HTMLCanvasElement | null) {
@@ -20,10 +21,7 @@ export function TopBar({ venue, isDemo }: { venue: VenueConfig; isDemo: boolean 
         Door<span className="text-[var(--route)]">/</span>way
       </div>
       <div className="hidden h-5 w-px bg-[var(--line)] sm:block" />
-      <div className="min-w-0">
-        <div className="truncate text-[13px] font-semibold leading-tight">{venue.name}</div>
-        {venue.subtitle && <div className="truncate text-[11px] leading-tight text-[var(--muted)]">{venue.subtitle}</div>}
-      </div>
+      <VenueSwitcher venue={venue} />
       {isDemo && <span className="chip chip-warn hidden sm:inline-flex">Demo layout, not a scan</span>}
       <div className="ml-auto flex items-center gap-1">
         <IconButton label={view === "overview" ? "Back to walking (V)" : "Overview (V)"} pressed={view === "overview"} onClick={toggleOverview}>
@@ -46,6 +44,80 @@ export function TopBar({ venue, isDemo }: { venue: VenueConfig; isDemo: boolean 
         </IconButton>
       </div>
     </header>
+  );
+}
+
+/**
+ * The venue's name. When venues/index.json lists other venues too, it opens a menu to switch to them
+ * (each venue is its own page load: ?venue=<id>).
+ */
+function VenueSwitcher({ venue }: { venue: VenueConfig }) {
+  const [venues, setVenues] = useState<VenueListing[]>([]);
+  const [open, setOpen] = useState(false);
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    let live = true;
+    void loadVenueList().then((list) => live && setVenues(list));
+    return () => {
+      live = false;
+    };
+  }, []);
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
+    const onDown = (e: PointerEvent) => !box.current?.contains(e.target as Node) && setOpen(false);
+    window.addEventListener("keydown", onKey);
+    window.addEventListener("pointerdown", onDown);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      window.removeEventListener("pointerdown", onDown);
+    };
+  }, [open]);
+
+  const title = (
+    <div className="min-w-0 text-left">
+      <div className="truncate text-[13px] font-semibold leading-tight">{venue.name}</div>
+      {venue.subtitle && <div className="truncate text-[11px] leading-tight text-[var(--muted)]">{venue.subtitle}</div>}
+    </div>
+  );
+  if (venues.length < 2) return title;
+  const href = (id: string) => {
+    const url = new URL(window.location.href);
+    url.search = `?venue=${id}`;
+    return url.toString();
+  };
+  return (
+    <div ref={box} className="relative min-w-0">
+      <button
+        type="button"
+        className="flex min-w-0 max-w-full items-center gap-2 rounded-lg px-2 py-1 hover:bg-[var(--sunk)]"
+        aria-haspopup="menu"
+        aria-expanded={open}
+        title="Switch to another space"
+        onClick={() => setOpen(!open)}
+      >
+        {title}
+        <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="shrink-0 text-[var(--muted)]" aria-hidden="true">
+          <path d="m6 9 6 6 6-6" />
+        </svg>
+      </button>
+      {open && (
+        <div role="menu" aria-label="Spaces" className="venue-menu absolute left-0 top-full z-30 mt-2 w-64 p-1">
+          {venues.map((v) => {
+            const current = v.id === venue.id;
+            return (
+              <a key={v.id} role="menuitem" href={href(v.id)} aria-current={current ? "page" : undefined} className="flex items-center gap-2 rounded-lg px-3 py-2 hover:bg-[var(--sunk)]">
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-[13px] font-semibold leading-tight">{v.name}</span>
+                  {v.subtitle && <span className="block truncate text-[11px] leading-tight text-[var(--muted)]">{v.subtitle}</span>}
+                </span>
+                {current && <span className="text-[11px] font-semibold text-[var(--route-fg)]">Open</span>}
+              </a>
+            );
+          })}
+        </div>
+      )}
+    </div>
   );
 }
 

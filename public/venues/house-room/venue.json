@@ -1,0 +1,15 @@
+{
+  "id": "house-room",
+  "name": "House room",
+  "subtitle": "One room in fine detail · two Scaniverse scans merged",
+  "collider": {
+    "url": "house-room.glb",
+    "hiResUrl": "house-room-8k.glb",
+    "position": [0, 0, 0],
+    "rotation": [0, 0, 0],
+    "scale": 1
+  },
+  "spawn": { "position": [-0.2, 0, 1.2], "yaw": 0 },
+  "eyeHeight": 1.6,
+  "credits": ["Scaniverse capture by Harshit"]
+}
