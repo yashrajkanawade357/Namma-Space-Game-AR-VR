@@ -5,8 +5,9 @@ import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { PLYLoader } from "three/examples/jsm/loaders/PLYLoader.js";
 import { SparkRenderer, SplatMesh } from "@sparkjsdev/spark";
 import { isTouchDevice, useApp } from "../store";
-import { floorPatches, type Vec3, type VenueConfig } from "../venue/types";
-import { buildCollider, KEEP, sliceCollider, type FloorSlice } from "./collider";
+import type { Vec3, VenueConfig } from "../venue/types";
+import { buildCollider, sliceCollider, type FloorSlice } from "./collider";
+import { venueExtras } from "./venueExtras";
 import { buildDemoLayout } from "./demoLayout";
 import { Player } from "./Player";
 import { CameraDirector } from "./CameraDirector";
@@ -144,17 +145,9 @@ export function VenueScene({ venue, onSlice }: { venue: VenueConfig; onSlice: (s
         const pointsTask = venue.points ? loadPoints(venue.points) : Promise.resolve(null);
         const [source, , points] = await Promise.all([meshTask, splatTask, pointsTask]);
         place(source, venue.collider);
-        // Collision is built in venue coordinates: the placed scan, plus the optional floor patch.
+        // Collision is built in venue coordinates: the placed scan, plus floor patches and railings.
         const physics = new THREE.Group();
-        physics.add(source);
-        for (const patch of floorPatches(venue)) {
-          const [width, depth] = patch.size;
-          const floor = new THREE.Mesh(new THREE.BoxGeometry(width, 0.1, depth), new THREE.MeshBasicMaterial({ visible: false }));
-          floor.name = "walkable-floor-collision";
-          floor.userData[KEEP] = true;
-          floor.position.set(...patch.position);
-          physics.add(floor);
-        }
+        physics.add(source, ...venueExtras(venue));
         const collider = buildCollider(physics, venue.cleanup);
         physics.remove(source);
         progress.mesh = 1;

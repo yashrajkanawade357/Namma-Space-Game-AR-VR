@@ -94,8 +94,10 @@ node pipeline/fill-holes.mjs public/venues/home/home.glb public/venues/home/home
 - **A backdrop shell** covers the big gaps from behind: a floor just under the lowest scanned point of each
   20 cm cell, a ceiling just above the highest, and walls just outside everything scanned, in the scan's
   own floor, tile, paint and ceiling colours. Real surfaces always stay in front, so it only shows through
-  gaps. It's marked visual-only: walking and routing ignore it. `--venue` makes it follow the venue's floor
-  patches, so a patched passage gets a floor instead of a wall.
+  gaps. Its floor and walls are solid, so you can't fall through a gap in the scanned floor or walk out
+  through a gap in a wall (the floor sits at most 25 cm under the real one, except in a stairwell); its
+  ceiling is visual-only. `--venue` makes it follow the venue's floor patches, so a patched passage gets a
+  floor instead of a wall.
 
 On the hostel floor scan this closed 48 small holes and replaced the white voids in the ceiling and walls
 with matching surfaces, with no change to what you can walk through. `--no-shell` skips the shell.
@@ -153,6 +155,8 @@ into pieces: a shiny floor scanned as a hump, or a strip of floor the phone neve
 - `cleanup`: inside each outline, scan triangles entirely below `below` metres are ignored (floor humps,
   stretched triangles across an aisle, a bag left on the floor). Use it with a floor patch when the
   artifact *was* the floor.
+- `barriers`: invisible railings, `{ "from": [x, z], "to": [x, z], "height": 1.1 }`, e.g. across the top of
+  stairs that lead down to a floor that wasn't scanned. The hostel floor has one at its stairwell.
 
 The classroom venue uses both. `npm test` then proves every tagged place is reachable from the start point
 (`src/nav/scans.test.ts`); add your venue's id to the list there.

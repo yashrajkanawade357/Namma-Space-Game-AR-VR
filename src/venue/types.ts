@@ -11,6 +11,14 @@ export interface FloorPatch {
 export const floorPatches = (v: { walkableFloor?: FloorPatch | FloorPatch[] }): FloorPatch[] =>
   v.walkableFloor ? ([] as FloorPatch[]).concat(v.walkableFloor) : [];
 
+export interface Barrier {
+  /** Ends of the railing on the floor plan, [x, z] in venue metres. */
+  from: [number, number];
+  to: [number, number];
+  /** Height above the floor, metres. Defaults to 1.1. */
+  height?: number;
+}
+
 export interface CleanupZone {
   /** Floor outline as [x, z] corners, venue coordinates. */
   zone: [number, number][];
@@ -72,6 +80,11 @@ export interface VenueConfig {
    * in an aisle. The visible scan is unchanged. Pair with walkableFloor if the artifact was the floor.
    */
   cleanup?: CleanupZone[];
+  /**
+   * Invisible railings for walking and routing, e.g. across the top of stairs that lead to an
+   * unscanned floor, or along a balcony edge.
+   */
+  barriers?: Barrier[];
   spawn: {
     position: Vec3;
     /** Facing direction in degrees, 0 = looking towards -Z. */

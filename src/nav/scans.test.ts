@@ -2,14 +2,15 @@ import { existsSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import * as THREE from "three";
 import { NodeIO } from "@gltf-transform/core";
-import { floorPatches, type Vec3, type VenueConfig } from "../venue/types";
+import type { Vec3, VenueConfig } from "../venue/types";
 import type { Poi } from "../poi/types";
-import { buildCollider, KEEP } from "../scene/collider";
+import { buildCollider } from "../scene/collider";
+import { venueExtras } from "../scene/venueExtras";
 import { buildNavWorldFromCollider, findRoute, navMeshGeometryData, snapToFloor } from "./navmesh";
 
 /**
  * The venue's collision mesh exactly as the viewer builds it: the scan placed by venue.json,
- * plus the optional floor patch, minus the cleanup zones.
+ * plus floor patches and railings, minus the cleanup zones.
  */
 async function venueCollider(id: string): Promise<{ venue: VenueConfig; collider: THREE.Mesh }> {
   const dir = `public/venues/${id}/`;
@@ -19,7 +20,7 @@ async function venueCollider(id: string): Promise<{ venue: VenueConfig; collider
   for (const node of doc.getRoot().listNodes()) {
     const mesh = node.getMesh();
     if (!mesh) continue;
-    // The viewer leaves the backdrop shell (pipeline/fill-holes.mjs) out of collision; so does this.
+    // The viewer leaves visual-only parts (the backdrop ceiling from fill-holes.mjs) out of collision; so does this.
     if ((node.getExtras() as { doorwayVisualOnly?: boolean }).doorwayVisualOnly) continue;
     for (const prim of mesh.listPrimitives()) {
       const g = new THREE.BufferGeometry();
@@ -27,6 +28,7 @@ async function venueCollider(id: string): Promise<{ venue: VenueConfig; collider
       const idx = prim.getIndices()?.getArray();
       if (idx) g.setIndex(new THREE.BufferAttribute(idx as Uint32Array, 1));
       const m = new THREE.Mesh(g);
+      m.userData = { ...(node.getExtras() as object) }; // as GLTFLoader does
       m.applyMatrix4(new THREE.Matrix4().fromArray(node.getWorldMatrix()));
       source.add(m);
     }
@@ -35,13 +37,7 @@ async function venueCollider(id: string): Promise<{ venue: VenueConfig; collider
   if (t.position) source.position.set(...t.position);
   source.rotation.set(...((t.rotation ?? [0, 0, 0]).map(THREE.MathUtils.degToRad) as Vec3));
   if (t.scale) source.scale.setScalar(t.scale);
-  const physics = new THREE.Group().add(source);
-  for (const patch of floorPatches(venue)) {
-    const floor = new THREE.Mesh(new THREE.BoxGeometry(patch.size[0], 0.1, patch.size[1]));
-    floor.position.set(...patch.position);
-    floor.userData[KEEP] = true;
-    physics.add(floor);
-  }
+  const physics = new THREE.Group().add(source, ...venueExtras(venue));
   return { venue, collider: buildCollider(physics, venue.cleanup) };
 }
 

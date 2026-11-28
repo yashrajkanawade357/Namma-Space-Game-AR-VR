@@ -18,8 +18,8 @@
 //    ceiling, coloured with the scan's median floor, tile, paint and ceiling colours. Real scanned
 //    surface stays in front; only the gaps show the shell. Walls are not built where the scan
 //    continues below the floor (a stairwell), and --venue adds the venue's floor patches to the
-//    floor plan so a patched passage isn't walled off. The shell is marked visual-only: walking and
-//    routing ignore it. --no-shell skips it.
+//    floor plan so a patched passage isn't walled off. Its floor and walls are solid (no falling
+//    through a gap, no walking out through one); its ceiling is visual-only. --no-shell skips it.
 // Patches and shell are separate primitives with vertex colours and no texture; the viewer shows
 // them unlit like the rest of the scan.
 import { readFileSync } from "node:fs";
@@ -396,12 +396,14 @@ function buildShell(sources) {
   for (let k = 0; k < 2; k++) plan = morph(plan, true);
 
   // Geometry: a floor and ceiling quad per cell at that cell's safe height, walls along the outline.
-  const P = [], C = [], I = [];
-  const quad = (p0, p1, p2, p3, col0, col1 = col0) => {
-    const base = P.length / 3;
-    P.push(...p0, ...p1, ...p2, ...p3);
-    C.push(...col0, ...col0, ...col1, ...col1);
-    I.push(base, base + 1, base + 2, base, base + 2, base + 3);
+  // Floor and walls are solid (you can't fall through a floor gap or walk out through a wall gap);
+  // the ceiling is for looks only.
+  const solid = { P: [], C: [], I: [] }, lid = { P: [], C: [], I: [] };
+  const quad = (into, p0, p1, p2, p3, col0, col1 = col0) => {
+    const base = into.P.length / 3;
+    into.P.push(...p0, ...p1, ...p2, ...p3);
+    into.C.push(...col0, ...col0, ...col1, ...col1);
+    into.I.push(base, base + 1, base + 2, base, base + 2, base + 3);
   };
   const X = (x) => minX + x * CELL, Z = (z) => minZ + z * CELL;
   // Neighbourhood min/max so a slab never pokes through a sloped surface next to its cell.
@@ -417,12 +419,18 @@ function buildShell(sources) {
     const o = z * W + x;
     if (!plan[o]) continue;
     cells++;
-    const low = near(lo, o, Math.min);
     const high = near(hi, o, Math.max);
-    const fy = Math.min(floor - 0.08, Number.isFinite(low) ? low - 0.05 : Infinity);
+    // Floor: just under this cell's lowest scanned point, but never more than 25 cm below the floor,
+    // so a walker who steps into a gap lands on it and can walk on. Only cells where the scan really
+    // goes down (a stairwell) get a deep floor.
+    const own = lo[o];
+    const isDeep = (i) => Number.isFinite(lo[i]) && lo[i] < floor - 0.3;
+    const deep = isDeep(o) && [-1, 1, -W, W, -W - 1, -W + 1, W - 1, W + 1].filter((d) => isDeep(o + d)).length >= 5;
+    const fy = deep ? own - 0.05 : Math.max(floor - 0.25, Math.min(floor - 0.08, Number.isFinite(own) ? own - 0.05 : Infinity));
     const cy = Math.max(ceiling + 0.06, Number.isFinite(high) ? Math.min(high + 0.05, roof) : -Infinity);
-    quad([X(x), fy, Z(z)], [X(x + 1), fy, Z(z)], [X(x + 1), fy, Z(z + 1)], [X(x), fy, Z(z + 1)], floorCol);
-    quad([X(x), cy, Z(z)], [X(x), cy, Z(z + 1)], [X(x + 1), cy, Z(z + 1)], [X(x + 1), cy, Z(z)], ceilCol);
+    // Wound to face up, so it is walkable floor to the routing as well.
+    quad(solid, [X(x), fy, Z(z)], [X(x), fy, Z(z + 1)], [X(x + 1), fy, Z(z + 1)], [X(x + 1), fy, Z(z)], floorCol);
+    quad(lid, [X(x), cy, Z(z)], [X(x + 1), cy, Z(z)], [X(x + 1), cy, Z(z + 1)], [X(x), cy, Z(z + 1)], ceilCol);
   }
   const TILE = floor + 1.05;
   const base = Math.min(floor - 0.08, ...Array.from(lo).filter(Number.isFinite).map((v) => v - 0.05));
@@ -473,24 +481,30 @@ function buildShell(sources) {
     for (let i = 0; i < ring.length; i++) {
       const p = ring[i], q = ring[(i + 1) % ring.length];
       wallEdges++;
-      quad([p[0], base, p[1]], [q[0], base, q[1]], [q[0], TILE, q[1]], [p[0], TILE, p[1]], lowCol);
-      quad([p[0], TILE, p[1]], [q[0], TILE, q[1]], [q[0], roof, q[1]], [p[0], roof, p[1]], highCol);
+      quad(solid, [p[0], base, p[1]], [q[0], base, q[1]], [q[0], TILE, q[1]], [p[0], TILE, p[1]], lowCol);
+      quad(solid, [p[0], TILE, p[1]], [q[0], TILE, q[1]], [q[0], roof, q[1]], [p[0], roof, p[1]], highCol);
     }
   }
   const buffer = doc.getRoot().listBuffers()[0];
-  const prim = doc
-    .createPrimitive()
-    .setAttribute("POSITION", doc.createAccessor().setType("VEC3").setArray(new Float32Array(P)).setBuffer(buffer))
-    .setAttribute("COLOR_0", doc.createAccessor().setType("VEC3").setArray(new Float32Array(C)).setBuffer(buffer))
-    .setIndices(doc.createAccessor().setType("SCALAR").setArray(new Uint32Array(I)).setBuffer(buffer))
-    .setMaterial(doc.createMaterial("backdrop-shell").setBaseColorFactor([1, 1, 1, 1]).setMetallicFactor(0).setRoughnessFactor(1).setDoubleSided(true));
-  const node = doc.createNode("backdrop-shell").setMesh(doc.createMesh("backdrop-shell").addPrimitive(prim)).setExtras({ doorwayVisualOnly: true });
-  // Same parent as the scan, so the shell picks up the same transform.
+  const material = doc.createMaterial("backdrop-shell").setBaseColorFactor([1, 1, 1, 1]).setMetallicFactor(0).setRoughnessFactor(1).setDoubleSided(true);
+  // Same parent and transform as the scan.
   const scanNode = doc.getRoot().listNodes().find((n) => n.getMesh() === sources[0].mesh);
-  const parent = scanNode?.getParentNode();
-  if (parent) parent.addChild(node);
-  else (doc.getRoot().getDefaultScene() ?? doc.getRoot().listScenes()[0]).addChild(node);
-  if (scanNode) node.setMatrix(scanNode.getMatrix());
+  const addNode = (name, part, extras) => {
+    const prim = doc
+      .createPrimitive()
+      .setAttribute("POSITION", doc.createAccessor().setType("VEC3").setArray(new Float32Array(part.P)).setBuffer(buffer))
+      .setAttribute("COLOR_0", doc.createAccessor().setType("VEC3").setArray(new Float32Array(part.C)).setBuffer(buffer))
+      .setIndices(doc.createAccessor().setType("SCALAR").setArray(new Uint32Array(part.I)).setBuffer(buffer))
+      .setMaterial(material);
+    const node = doc.createNode(name).setMesh(doc.createMesh(name).addPrimitive(prim)).setExtras(extras);
+    const parent = scanNode?.getParentNode();
+    if (parent) parent.addChild(node);
+    else (doc.getRoot().getDefaultScene() ?? doc.getRoot().listScenes()[0]).addChild(node);
+    if (scanNode) node.setMatrix(scanNode.getMatrix());
+  };
+  // keepInCollider: cleanup zones in venue.json must not delete the filler floor.
+  addNode("backdrop-floor-walls", solid, { keepInCollider: true });
+  addNode("backdrop-ceiling", lid, { doorwayVisualOnly: true });
   return `${(cells * CELL * CELL).toFixed(0)} m² of floor and ceiling, ${wallEdges} wall segments, floor y ${floor.toFixed(2)}, ceiling y ${ceiling.toFixed(2)}`;
 }
 

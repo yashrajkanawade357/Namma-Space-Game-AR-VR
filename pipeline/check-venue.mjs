@@ -59,7 +59,12 @@ patches.forEach((p, i) => {
 (venue.cleanup ?? []).forEach((c, i) => {
   if (!isCorners(c?.zone) || typeof c?.below !== "number") problems.push(`cleanup #${i + 1}: needs "zone" (three or more [x, z] corners) and "below" (metres).`);
 });
-if (patches.length || venue.cleanup?.length) notes.push(`scan repairs: ${patches.length} floor patch(es), ${venue.cleanup?.length ?? 0} cleanup zone(s)`);
+const isXZ = (p) => Array.isArray(p) && p.length === 2 && p.every((n) => typeof n === "number");
+(venue.barriers ?? []).forEach((b, i) => {
+  if (!isXZ(b?.from) || !isXZ(b?.to)) problems.push(`barriers #${i + 1}: needs "from" and "to" as [x, z].`);
+});
+if (patches.length || venue.cleanup?.length || venue.barriers?.length)
+  notes.push(`scan repairs: ${patches.length} floor patch(es), ${venue.cleanup?.length ?? 0} cleanup zone(s), ${venue.barriers?.length ?? 0} railing(s)`);
 
 // Points of interest (optional): the same rules the viewer enforces when it loads pois.json.
 const CATEGORIES = ["room", "seating", "desk", "facility", "storage", "exit", "info", "item"];
