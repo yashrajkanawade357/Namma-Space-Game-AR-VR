@@ -73,7 +73,14 @@ Built for the **Namma Space** challenge at **Techfest 2026–27, IIT Bombay**.
 
 Turn a smartphone scan (Scaniverse) into a walkable 3D twin, with no manual modelling.
 
-- Textured scan meshes shown with their captured lighting (the live hostel room and classroom).
+- Textured scan meshes shown with their captured lighting (the live hostel floor and house room).
+- **Multi-room venues from separate scans**: `pipeline/stitch-scans.mjs` lines two scans up by their walls and
+  merges them (the hostel floor is a floor scan with a room scan stitched in behind its door).
+- **Two scans of the same room** fill each other's blind spots (`--fill-gaps`): the house room keeps the better
+  scan whole and takes only what it lacks from the second.
+- **Gaps repaired, not hidden**: `pipeline/fill-holes.mjs` drops floating fragments, closes holes (including the
+  big flat ones glossy wardrobe doors leave) and puts a backdrop behind the rest, in colours sampled from the
+  scan around each gap.
 - Gaussian splats rendered with [Spark](https://sparkjs.dev) when a good splat is available (`?venue=katpadi`).
 - Coloured point clouds turned into venues automatically, collision included (`pipeline/points-to-venue.mjs`).
 - `pipeline/clean-mesh.mjs` removes floating debris and shrinks scans for the web (4K texture for phones, 8K for desktops).
@@ -97,6 +104,7 @@ Understand the environment while exploring it.
 - Opening fly-through: the whole space from above, then down to eye level.
 - Overview mode (**V**): orbit the whole space, with the visitor's position marked.
 - Real-time minimap, sliced from the scan geometry.
+- Place labels fade out when a wall stands between you and them, so you only see what is in the room with you.
 - Configurable movement and viewing settings.
 
 ### 04 — Venue-Based Architecture
@@ -107,6 +115,8 @@ Every reconstructed space is treated as independent data.
 - `venue.json` configuration.
 - Reusable scene-loading architecture.
 - Add new environments without modifying application logic.
+- **Venue menu**: click the venue's name in the top bar to switch spaces. It lists whatever is in
+  `public/venues/index.json`.
 
 ### 05 — Places, Search and Navigation (Round 2)
 
@@ -192,7 +202,7 @@ flowchart TD
 
 **Visual layer — For Looks**
 
-The visitor sees the scan as captured. For the live hostel room and classroom this is the textured mesh shown with its baked-in lighting, which looked sharpest at eye level for our captures. Gaussian splats (rendered with Spark) and coloured point clouds plug into the same slot when a capture provides them.
+The visitor sees the scan as captured. For the live hostel floor and house room this is the textured mesh shown with its baked-in lighting, which looked sharpest at eye level for our captures. Gaussian splats (rendered with Spark) and coloured point clouds plug into the same slot when a capture provides them.
 
 **Collision Mesh — For Walking**
 
@@ -228,12 +238,16 @@ flowchart LR
 - **Stays on the floor.** Bed and desk tops are walkable surfaces too, but nobody can step up 45 cm, so routes never
   use them; places on furniture snap to the floor beside it.
 - **Real scans are messy.** A shiny floor can scan as a hump, a desk can hide a strip of floor from the phone.
-  `venue.json` can patch floor gaps (`walkableFloor`) and drop artifacts (`cleanup`); the visible scan is unchanged.
+  `venue.json` can patch floor gaps (`walkableFloor`), drop artifacts (`cleanup`) and add invisible railings
+  (`barriers`, e.g. across the top of stairs whose lower floor wasn't scanned); the visible scan is unchanged.
   See [`pipeline/README.md`](pipeline/README.md#make-it-routable).
+- **No falling through.** The backdrop that `fill-holes.mjs` puts behind scan gaps has a solid floor and walls, so
+  a hole in the scanned floor can't drop you out of the building and a hole in a wall can't let you out.
 - **Click-to-reveal** looks the clicked floor point up in a grid index of POI outlines (`src/poi/spatial.ts`): the object
   under the cursor first, otherwise the smallest room around it.
 - **Tested.** `npm test` checks that routes go through doorways and never through walls on the demo flat, keep their
-  clearance, and that every tagged place in the real hostel and classroom scans is reachable from the entrance.
+  clearance, and that every tagged place in the four real scans (hostel floor, house room, hostel room, classroom)
+  is reachable from the start point.
 
 ## 🧠 Architecture
 
@@ -295,6 +309,7 @@ doorway/
 │   │   ├── CameraDirector.tsx   fly-through, overview, route preview and "jump there" flights
 │   │   ├── collider.ts          BVH collider and minimap slicing
 │   │   ├── cleanup.ts           drops scan artifacts marked in venue.json
+│   │   ├── venueExtras.ts       invisible floor patches and railings from venue.json
 │   │   └── demoLayout.ts        procedural development layout
 │   ├── nav/
 │   │   ├── navmesh.ts           Recast navmesh build, floor snapping, shortest routes
@@ -309,15 +324,19 @@ doorway/
 │   │   ├── PoiLayer.tsx         3D labels, room highlight, picking
 │   │   └── PoiEditor.tsx        tagging editor (?edit=1)
 │   ├── align/                   alignment tool (align.html)
-│   ├── ui/                      top bar, search, place card, nav panel, editor panel, minimap
-│   └── venue/                   venue.json types and loading
+│   ├── ui/                      top bar with the venue menu, search, place card, nav panel, editor panel, minimap
+│   └── venue/                   venue.json types and loading, the venue list
 │
-├── public/venues/<venue-id>/    venue.json + cleaned scan files + pois.json
-│   ├── hostel/                  default venue (live)
-│   ├── classroom/
-│   └── katpadi/                 splat example
+├── public/venues/
+│   ├── index.json               the venues offered in the top bar's menu
+│   └── <venue-id>/              venue.json + cleaned scan files + pois.json
+│       ├── hostel-floor/        default venue (live): multi-room, two scans stitched
+│       ├── house-room/          one room in fine detail, two scans merged (live, in the menu)
+│       ├── hostel/              the Round 1 room on its own
+│       ├── classroom/
+│       └── katpadi/             splat example
 │
-├── pipeline/                    clean-mesh, points-to-venue, compress-splat, check-venue
+├── pipeline/                    clean-mesh, stitch-scans, fill-holes, points-to-venue, compress-splat, check-venue
 ├── test/                        real sample capture + rebuild steps, and a synthetic test room
 ├── landing/                     landing site; the viewer is served at /experience/
 ├── docs/                        SOP.md, task lists, README images
@@ -388,7 +407,7 @@ and open `http://localhost:4173/`.
 | URL (after `/experience/`) | Description |
 |---|---|
 | *(none)* or `?venue=hostel-floor` | **Hostel floor**, the default, multi-room: lift lobby, passage, the hostel room (stitched in behind the passage door with `stitch-scans.mjs`), stairs and north wing. 18 places including both lifts, both beds, the stairs. Gaps filled by `fill-holes.mjs` |
-| `?venue=house-room` | **House room**: one bedroom in fine detail (262k triangles, 8K texture on desktop), two scans of it merged with `stitch-scans.mjs --fill-gaps`, 10 places (bed, wardrobes, study desk, doors…). Also in the venue menu: click the venue's name in the top bar |
+| `?venue=house-room` | **House room**: one bedroom in fine detail (262k triangles and an 8K texture on desktop, 110k and 4K on phones), two scans of it merged with `stitch-scans.mjs --fill-gaps`, 10 places (bed, wardrobes, study desk, doors…). Also in the venue menu: click the venue's name in the top bar |
 | `?venue=hostel` | **Hostel room** on its own: the Round 1 scan, 5 places tagged |
 | `?venue=classroom` | Classroom: a second Scaniverse scan, 9.6 m × 9.2 m, 7 places (entrance, smart board, seating blocks…) |
 | `?venue=demo` | Procedural flat with a living room, kitchen and bedroom, 12 places: the easiest way to see routing around walls |
@@ -400,7 +419,7 @@ and open `http://localhost:4173/`.
 
 The menu behind the venue name lists the venues in `public/venues/index.json` (`{ "venues": [{ "id", "name", "subtitle" }] }`); with fewer than two entries the name is plain text.
 
-**Checks:** `npm test` (pathfinding, search, POI validation), `npm run typecheck`, `npm run check:venue -- public/venues/<id>`.
+**Checks:** `npm test` (22 tests: pathfinding, search, POI validation, every place reachable in every real scan), `npm run typecheck`, `npm run check:venue -- public/venues/<id>`.
 GitHub Actions runs all of them, plus the build, on every push.
 
 ---
@@ -462,6 +481,18 @@ Then write `public/venues/home/venue.json` and line the model up with the alignm
 Only have a point cloud? `node pipeline/points-to-venue.mjs scan.ply public/venues/home --z-up` builds the whole
 venue, collision included. A full worked example with a real capture is in [`test/README.md`](test/README.md).
 
+More than one scan? Stitch them first, then fill what the phone missed
+([details](pipeline/README.md#stitch-two-scans-into-one-venue)):
+
+```bash
+# two areas that share a doorway or a strip of floor
+node pipeline/stitch-scans.mjs captures/lobby.glb captures/corridor.glb captures/floor.glb
+# or the same room scanned twice: keep the better one, fill its gaps from the other
+node pipeline/stitch-scans.mjs captures/room-b.glb captures/room-a.glb captures/room.glb --fill-gaps 0.1
+# after clean-mesh: drop fragments, close holes, put a matching backdrop behind the big gaps
+node pipeline/fill-holes.mjs public/venues/home/home.glb public/venues/home/home.glb --venue public/venues/home/venue.json
+```
+
 ### Step 4 — Tag places
 
 Open `http://localhost:5173/experience/?venue=home&edit=1`, press **V** for the overview, then **+ Add place**
@@ -484,6 +515,12 @@ fix it with `walkableFloor` / `cleanup` in `venue.json` ([how](pipeline/README.m
 http://localhost:5173/experience/?venue=home
 ```
 
+To offer it in the top bar's venue menu, add a line to `public/venues/index.json`:
+
+```json
+{ "id": "home", "name": "Home", "subtitle": "Two-bedroom flat" }
+```
+
 ---
 
 ## 🗺 Roadmap
@@ -500,7 +537,7 @@ The project is being developed in three stages.
 - [x] Minimap sliced from the scan, opening fly-through, overview mode (V)
 - [x] Capture SOP ([`docs/SOP.md`](docs/SOP.md))
 - [x] Capture-to-venue pipeline: `clean-mesh.mjs`, `points-to-venue.mjs`, alignment tool, `check:venue`
-- [x] Real captured venues: hostel room (default) and classroom
+- [x] Real captured venues: hostel room (the Round 1 default) and classroom
 - [x] Live deployment with landing page: [namma-space-three.vercel.app](https://namma-space-three.vercel.app)
 
 ### Round 02 — Intelligent Navigation
@@ -513,6 +550,12 @@ The project is being developed in three stages.
 - [x] Route preview, jump-there and auto-walk camera transitions
 - [x] Tagging editor (`?edit=1`) and scan repairs for routing (`walkableFloor`, `cleanup`)
 - [x] Tests for pathfinding on the demo flat and real scans; CI on every push
+- [x] Multi-room venue: the hostel floor (lift lobby, passage, room, stairs, north wing), two scans stitched
+      with `stitch-scans.mjs`, 18 places, now the default
+- [x] Scan repair: `fill-holes.mjs` (fragments, holes, colour-matched backdrop with a solid floor), invisible
+      railings (`barriers`)
+- [x] House room: one room in fine detail from two merged scans, 10 places
+- [x] Venue menu in the top bar; labels hidden behind walls
 
 ### Round 03 — Augmented Reality
 
@@ -544,8 +587,8 @@ The project is being developed in three stages.
 | Testing & CI | Vitest, GitHub Actions |
 | Styling | Tailwind CSS |
 | Spatial Assets | Textured GLB meshes, Gaussian splats (.spz / .ply), point clouds (.ply) |
-| Capture | Scaniverse (used for both live venues); Polycam as an alternative |
-| Reconstruction & Processing | Scaniverse exports, gltf-transform + meshoptimizer (`clean-mesh.mjs`), our alignment tool |
+| Capture | Scaniverse (used for every live venue); Polycam as an alternative |
+| Reconstruction & Processing | Scaniverse exports, gltf-transform + meshoptimizer (`clean-mesh.mjs`), our own stitching (`stitch-scans.mjs`) and gap filling (`fill-holes.mjs`), our alignment tool |
 
 ---
 
