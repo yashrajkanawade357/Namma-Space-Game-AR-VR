@@ -2,13 +2,13 @@
 // Closes holes in a scanned mesh and drops loose fragments, so the room no longer shows the
 // background through gaps the phone never saw.
 //
-//   node pipeline/fill-holes.mjs <in.glb> <out.glb> [--max-hole 4] [--min-piece 0.25]
+//   node pipeline/fill-holes.mjs <in.glb> <out.glb> [--max-hole 1.5] [--max-bend 0.04] [--min-piece 0.25]
 //
 // Run it after clean-mesh.mjs (which would otherwise treat the new patches as debris).
 //  · Loose fragments: pieces of surface not connected to the rest and smaller than --min-piece m²
 //    (floating slivers, stray quads) are removed.
-//  · Holes: every boundary loop whose perimeter is at most --max-hole metres is closed with new
-//    triangles (ear clipping on the hole's best-fit plane). The patch is coloured from the scan's own
+//  · Holes: every flat boundary loop (edge within --max-bend 4 cm of a plane) whose perimeter is at
+//    most --max-hole metres (1.5) is closed with new triangles (ear clipping on the hole's best-fit plane). The patch is coloured from the scan's own
 //    texture around the hole's edge, blended across, so it reads as the surrounding wall or floor.
 //    Bigger openings (doorways the scan stopped at, the outer edge of the scan, a whole missing
 //    ceiling) are left open and listed, because filling those would invent geometry.
@@ -35,10 +35,12 @@ const flag = (name, fallback) => {
 };
 const [input, output] = args.filter((a, i) => !a.startsWith("--") && !args[i - 1]?.startsWith("--"));
 if (!input || !output) {
-  console.error("Usage: node pipeline/fill-holes.mjs <in.glb> <out.glb> [--max-hole 4] [--min-piece 0.25] [--venue venue.json] [--no-shell]");
+  console.error("Usage: node pipeline/fill-holes.mjs <in.glb> <out.glb> [--max-hole 1.5] [--max-bend 0.04] [--min-piece 0.25] [--venue venue.json] [--no-shell]");
   process.exit(1);
 }
-const MAX_HOLE = flag("max-hole", 4);
+const MAX_HOLE = flag("max-hole", 1.5);
+/** A hole whose edge strays further than this from its best-fit plane is not flat enough to patch. */
+const MAX_BEND = flag("max-bend", 0.04);
 const MIN_PIECE = flag("min-piece", 0.25);
 const venuePath = args.includes("--venue") ? args[args.indexOf("--venue") + 1] : null;
 const SHELL = !args.includes("--no-shell");
@@ -72,7 +74,7 @@ async function textureSampler(texture) {
   };
 }
 
-/** Ear clipping of a simple polygon given as 2D points; returns triangles as index triples. */
+/** Ear clipping of a simple polygon given as 2D points; returns triangles as index triples, or null if it isn't simple. */
 function earClip(pts) {
   const n = pts.length;
   const area = pts.reduce((s, p, i) => s + (p[0] * pts[(i + 1) % n][1] - pts[(i + 1) % n][0] * p[1]), 0) / 2;
@@ -98,10 +100,9 @@ function earClip(pts) {
       clipped = true;
       break;
     }
-    if (!clipped) break; // self-intersecting projection: fall back to a fan below
+    if (!clipped) return null; // the outline crosses itself on the plane
   }
   if (idx.length === 3) tris.push([idx[0], idx[1], idx[2]]);
-  else if (idx.length > 3) for (let i = 1; i < idx.length - 1; i++) tris.push([idx[0], idx[i], idx[i + 1]]);
   return tris;
 }
 
@@ -237,11 +238,23 @@ for (const mesh of doc.getRoot().listMeshes()) {
       let ux = cross(helper, nn);
       ux = ux.map((v) => v / (len(ux) || 1));
       const uy = cross(nn, ux);
+      // Only flat holes get a patch. A gap that wraps round a pillar or a sagging piece of ceiling
+      // isn't flat, and a flat patch across it becomes a shard cutting through the room; the backdrop
+      // shell covers those from behind instead.
+      const bend = Math.max(...pts3.map((p) => Math.abs(sub(p, c).reduce((s, v, k) => s + v * nn[k], 0))));
+      if (bend > MAX_BEND) {
+        skipped.push(perimeter);
+        continue;
+      }
       const pts2 = pts3.map((p) => {
         const d = sub(p, c);
         return [d[0] * ux[0] + d[1] * ux[1] + d[2] * ux[2], d[0] * uy[0] + d[1] * uy[1] + d[2] * uy[2]];
       });
       const tris = earClip(pts2);
+      if (!tris) {
+        skipped.push(perimeter); // the outline crosses itself on the plane: not a simple hole
+        continue;
+      }
       // Colour: the scan's texture at each edge vertex.
       const base = outPos.length / 3;
       for (let i = 0; i < loop.length; i++) {
@@ -321,6 +334,66 @@ function buildShell(sources) {
   const ceilCol = median(pick(tris.filter((t) => t.cy > floor + 2.0)), 0.75) ?? [0.85, 0.83, 0.78];
   const lowCol = median(pick(tris.filter((t) => Math.abs(t.ny) < 0.3 && t.cy > floor + 0.2 && t.cy < floor + 1.0))) ?? floorCol;
   const highCol = median(pick(tris.filter((t) => Math.abs(t.ny) < 0.3 && t.cy > floor + 1.4 && t.cy < floor + 2.2))) ?? ceilCol;
+  // Local colours: the scan's average colour per metre of floor plan, for each kind of surface, so the
+  // filler seen through a hole in a cream wall is cream and through a hole in light tiles is light.
+  // (One colour for the whole venue made every hole outline stand out as a dark shard.)
+  const LOCAL = 1.0;
+  const local = { floor: new Map(), low: new Map(), high: new Map(), ceil: new Map() };
+  const kindOf = (t) =>
+    t.ny > 0.8 && Math.abs(t.cy - floor) < 0.12 ? "floor"
+    : Math.abs(t.ny) < 0.3 && t.cy > floor + 0.15 && t.cy < floor + 1.05 ? "low"
+    : Math.abs(t.ny) < 0.3 && t.cy >= floor + 1.05 && t.cy < floor + 2.3 ? "high"
+    : t.cy > floor + 2.0 ? "ceil" : null;
+  for (const t of tris) {
+    const kind = kindOf(t);
+    if (!kind) continue;
+    const key = `${Math.floor((t.a[0] + t.b[0] + t.c[0]) / 3 / LOCAL)},${Math.floor((t.a[2] + t.b[2] + t.c[2]) / 3 / LOCAL)}`;
+    const list = local[kind].get(key) ?? [];
+    // A few hundred samples per cell are plenty; keep an even spread of them.
+    if (list.length < 400 || Math.random() < 400 / (list.length + 1)) {
+      const col = t.sample(t.uvc[0], t.uvc[1]);
+      if (list.length < 400) list.push(col);
+      else list[Math.floor(Math.random() * 400)] = col;
+    }
+    local[kind].set(key, list);
+  }
+  // The surface's own colour rather than its average: shadows, grout and door frames pull an average
+  // down, so take the band around a brightness percentile (lighter for walls and ceiling).
+  const AT = { floor: 0.6, low: 0.6, high: 0.75, ceil: 0.75 };
+  const pickColour = (kind, cols) => {
+    const sorted = [...cols].sort((p, q) => p[0] + p[1] + p[2] - (q[0] + q[1] + q[2]));
+    const lo = Math.floor(sorted.length * (AT[kind] - 0.15)), hi = Math.max(lo + 1, Math.ceil(sorted.length * (AT[kind] + 0.15)));
+    const band = sorted.slice(lo, hi);
+    return [0, 1, 2].map((k) => band.reduce((sum, c) => sum + c[k], 0) / band.length);
+  };
+  /** A cell's colour for that kind: the nearest cells that have some, searching rings outward up to 3 m. */
+  const cellMemo = new Map();
+  const cellCol = (kind, cx, cz, fallback) => {
+    const key = `${kind} ${cx},${cz}`;
+    if (!cellMemo.has(key)) cellMemo.set(key, nearestCol(kind, cx, cz) ?? fallback);
+    return cellMemo.get(key);
+  };
+  /** Colour at a point, blended between the four nearest cell centres so it changes smoothly. */
+  const colAt = (kind, x, z, fallback) => {
+    const gx = x / LOCAL - 0.5, gz = z / LOCAL - 0.5;
+    const cx = Math.floor(gx), cz = Math.floor(gz), tx = gx - cx, tz = gz - cz;
+    const c00 = cellCol(kind, cx, cz, fallback), c10 = cellCol(kind, cx + 1, cz, fallback);
+    const c01 = cellCol(kind, cx, cz + 1, fallback), c11 = cellCol(kind, cx + 1, cz + 1, fallback);
+    return [0, 1, 2].map((k) => (c00[k] * (1 - tx) + c10[k] * tx) * (1 - tz) + (c01[k] * (1 - tx) + c11[k] * tx) * tz);
+  };
+  const nearestCol = (kind, cx, cz) => {
+    for (let r = 0; r <= 3; r++) {
+      const cols = [];
+      for (let dx = -r; dx <= r; dx++)
+        for (let dz = -r; dz <= r; dz++) {
+          if (Math.max(Math.abs(dx), Math.abs(dz)) !== r) continue;
+          const a = local[kind].get(`${cx + dx},${cz + dz}`);
+          if (a) cols.push(...a);
+        }
+      if (cols.length >= 12) return pickColour(kind, cols);
+    }
+    return null;
+  };
 
   // Footprint on a 20 cm grid of everything scanned at room height (floor, walls, furniture, stairs),
   // with the lowest and highest scanned point per cell. The shell goes below the lowest point, above
@@ -399,10 +472,12 @@ function buildShell(sources) {
   // Floor and walls are solid (you can't fall through a floor gap or walk out through a wall gap);
   // the ceiling is for looks only.
   const solid = { P: [], C: [], I: [] }, lid = { P: [], C: [], I: [] };
-  const quad = (into, p0, p1, p2, p3, col0, col1 = col0) => {
+  // One colour per corner, looked up where the corner is, so neighbouring pieces share colours along
+  // their edges and blend into each other instead of meeting at a hard seam.
+  const quad = (into, p0, p1, p2, p3, c0, c1 = c0, c2 = c1, c3 = c0) => {
     const base = into.P.length / 3;
     into.P.push(...p0, ...p1, ...p2, ...p3);
-    into.C.push(...col0, ...col0, ...col1, ...col1);
+    into.C.push(...c0, ...c1, ...c2, ...c3);
     into.I.push(base, base + 1, base + 2, base, base + 2, base + 3);
   };
   const X = (x) => minX + x * CELL, Z = (z) => minZ + z * CELL;
@@ -429,8 +504,9 @@ function buildShell(sources) {
     const fy = deep ? own - 0.05 : Math.max(floor - 0.25, Math.min(floor - 0.08, Number.isFinite(own) ? own - 0.05 : Infinity));
     const cy = Math.max(ceiling + 0.06, Number.isFinite(high) ? Math.min(high + 0.05, roof) : -Infinity);
     // Wound to face up, so it is walkable floor to the routing as well.
-    quad(solid, [X(x), fy, Z(z)], [X(x), fy, Z(z + 1)], [X(x + 1), fy, Z(z + 1)], [X(x + 1), fy, Z(z)], floorCol);
-    quad(lid, [X(x), cy, Z(z)], [X(x + 1), cy, Z(z)], [X(x + 1), cy, Z(z + 1)], [X(x), cy, Z(z + 1)], ceilCol);
+    const f = (xx, zz) => colAt("floor", X(xx), Z(zz), floorCol), c = (xx, zz) => colAt("ceil", X(xx), Z(zz), ceilCol);
+    quad(solid, [X(x), fy, Z(z)], [X(x), fy, Z(z + 1)], [X(x + 1), fy, Z(z + 1)], [X(x + 1), fy, Z(z)], f(x, z), f(x, z + 1), f(x + 1, z + 1), f(x + 1, z));
+    quad(lid, [X(x), cy, Z(z)], [X(x + 1), cy, Z(z)], [X(x + 1), cy, Z(z + 1)], [X(x), cy, Z(z + 1)], c(x, z), c(x + 1, z), c(x + 1, z + 1), c(x, z + 1));
   }
   const TILE = floor + 1.05;
   const base = Math.min(floor - 0.08, ...Array.from(lo).filter(Number.isFinite).map((v) => v - 0.05));
@@ -481,8 +557,16 @@ function buildShell(sources) {
     for (let i = 0; i < ring.length; i++) {
       const p = ring[i], q = ring[(i + 1) % ring.length];
       wallEdges++;
-      quad(solid, [p[0], base, p[1]], [q[0], base, q[1]], [q[0], TILE, q[1]], [p[0], TILE, p[1]], lowCol);
-      quad(solid, [p[0], TILE, p[1]], [q[0], TILE, q[1]], [q[0], roof, q[1]], [p[0], roof, p[1]], highCol);
+      // Long straight runs get split so their colour can follow the walls beside them.
+      const steps = Math.max(1, Math.round(Math.hypot(q[0] - p[0], q[1] - p[1]) / LOCAL));
+      for (let k = 0; k < steps; k++) {
+        const a = [p[0] + ((q[0] - p[0]) * k) / steps, p[1] + ((q[1] - p[1]) * k) / steps];
+        const b = [p[0] + ((q[0] - p[0]) * (k + 1)) / steps, p[1] + ((q[1] - p[1]) * (k + 1)) / steps];
+        const la = colAt("low", a[0], a[1], lowCol), lb = colAt("low", b[0], b[1], lowCol);
+        const ha = colAt("high", a[0], a[1], highCol), hb = colAt("high", b[0], b[1], highCol);
+        quad(solid, [a[0], base, a[1]], [b[0], base, b[1]], [b[0], TILE, b[1]], [a[0], TILE, a[1]], la, lb, lb, la);
+        quad(solid, [a[0], TILE, a[1]], [b[0], TILE, b[1]], [b[0], roof, b[1]], [a[0], roof, a[1]], ha, hb, hb, ha);
+      }
     }
   }
   const buffer = doc.getRoot().listBuffers()[0];

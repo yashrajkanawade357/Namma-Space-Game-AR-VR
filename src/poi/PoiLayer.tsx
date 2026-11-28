@@ -5,6 +5,7 @@ import * as THREE from "three";
 import type { MeshBVH } from "three-mesh-bvh";
 import { useApp } from "../store";
 import { selectPoi } from "../nav/runtime";
+import { playerView } from "../scene/playerView";
 import { PoiIndex } from "./spatial";
 import { CATEGORIES, type Poi } from "./types";
 
@@ -23,7 +24,7 @@ export function PoiLayer({ collider }: { collider: THREE.Mesh }) {
   const selected = useApp((s) => s.pois.find((p) => p.id === s.selectedPoiId) ?? null);
   return (
     <>
-      {showLabels && pois.map((poi) => <PoiLabel key={poi.id} poi={poi} />)}
+      {showLabels && pois.map((poi, i) => <PoiLabel key={poi.id} poi={poi} collider={collider} slot={i} />)}
       {selected?.zone && <ZoneHighlight poi={selected} />}
       <PoiPicker collider={collider} index={index} />
     </>
@@ -52,20 +53,40 @@ function ZoneHighlight({ poi }: { poi: Poi }) {
   );
 }
 
-function PoiLabel({ poi }: { poi: Poi }) {
+/** How often (seconds) each label checks whether a wall stands between it and the camera. */
+const OCCLUSION_EVERY = 0.2;
+const ray = new THREE.Ray();
+
+function PoiLabel({ poi, collider, slot }: { poi: Poi; collider: THREE.Mesh; slot: number }) {
   const ref = useRef<HTMLButtonElement>(null);
   const selected = useApp((s) => s.selectedPoiId === poi.id);
   const target = useApp((s) => s.nav?.poiId === poi.id);
   const anchor = useMemo(() => new THREE.Vector3(poi.position[0], labelHeight(poi), poi.position[2]), [poi]);
   const color = CATEGORIES[poi.category].color;
+  // Spread the checks over time so all labels don't ray-cast on the same frame.
+  const vis = useRef({ hidden: false, shown: 1, next: (slot % 10) * (OCCLUSION_EVERY / 10) });
 
-  // Fade with distance every frame without re-rendering React.
-  useFrame(({ camera }) => {
+  // Fade with distance, and out when a wall is in the way, every frame without re-rendering React.
+  useFrame(({ camera, clock }, dt) => {
     const el = ref.current;
     if (!el) return;
     const d = camera.position.distanceTo(anchor);
     const keep = selected || target;
-    const o = keep ? 1 : THREE.MathUtils.clamp((LABEL_RANGE - d) / 4, 0, 1);
+    const v = vis.current;
+    // At eye level, a label behind a wall belongs to another room: hide it. From above (overview,
+    // route preview) every label stays visible, since the ceiling is cut away anyway.
+    const eyeLevel = useApp.getState().view === "walk" && !playerView.flying;
+    if (!eyeLevel || keep) v.hidden = false;
+    else if (clock.elapsedTime >= v.next) {
+      v.next = clock.elapsedTime + OCCLUSION_EVERY;
+      const bvh = (collider.geometry as THREE.BufferGeometry & { boundsTree?: MeshBVH }).boundsTree;
+      ray.origin.copy(camera.position);
+      ray.direction.subVectors(anchor, camera.position).normalize();
+      const hit = bvh?.raycastFirst(ray, THREE.DoubleSide);
+      v.hidden = !!hit && hit.distance < d - 0.4;
+    }
+    v.shown += ((v.hidden ? 0 : 1) - v.shown) * (1 - Math.exp(-10 * dt));
+    const o = (keep ? 1 : THREE.MathUtils.clamp((LABEL_RANGE - d) / 4, 0, 1)) * v.shown;
     el.style.opacity = o.toFixed(2);
     el.style.visibility = o < 0.02 ? "hidden" : "visible";
     el.style.transform = `scale(${THREE.MathUtils.clamp(5 / Math.max(d, 1), 0.72, 1.12).toFixed(3)})`;
