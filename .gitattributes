@@ -1,0 +1,8 @@
+Unreal/LiftLobby/Content/**/*.uasset filter=lfs diff=lfs merge=lfs -text
+Unreal/LiftLobby/Content/**/*.umap filter=lfs diff=lfs merge=lfs -text
+Unreal/LiftLobby/SourceTextures/**/*.png filter=lfs diff=lfs merge=lfs -text
+Unreal/LiftLobby/Exports/*.glb filter=lfs diff=lfs merge=lfs -text
+Unreal/LiftLobby/Exports/*.fbx filter=lfs diff=lfs merge=lfs -text
+Unreal/LiftLobby/Exports/*.blend filter=lfs diff=lfs merge=lfs -text
+Unreal/LiftLobby/Exports/*.png filter=lfs diff=lfs merge=lfs -text
+Unreal/LiftLobby/Media/*.png filter=lfs diff=lfs merge=lfs -text

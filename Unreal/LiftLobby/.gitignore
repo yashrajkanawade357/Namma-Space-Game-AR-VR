@@ -1,0 +1,8 @@
+﻿Binaries/
+DerivedDataCache/
+Intermediate/
+Saved/
+*.sln
+*.suo
+.vs/
+*.VC.db

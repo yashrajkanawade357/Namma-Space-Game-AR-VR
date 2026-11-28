@@ -1,0 +1,23 @@
+﻿{
+    "FileVersion":  3,
+    "EngineAssociation":  "5.6",
+    "Category":  "",
+    "Description":  "Procedural VIT hostel lift lobby environment with Lumen lighting and custom PBR materials",
+    "Plugins":  [
+                    {
+                        "Name":  "ModelingToolsEditorMode",
+                        "Enabled":  true,
+                        "TargetAllowList":  [
+                                                "Editor"
+                                            ]
+                    },
+                    {
+                        "Name":  "GameplayStateTree",
+                        "Enabled":  true
+                    },
+                    {
+                        "Name":  "PythonScriptPlugin",
+                        "Enabled":  true
+                    }
+                ]
+}
