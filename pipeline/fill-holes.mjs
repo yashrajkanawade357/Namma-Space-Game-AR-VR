@@ -35,13 +35,21 @@ const flag = (name, fallback) => {
 };
 const [input, output] = args.filter((a, i) => !a.startsWith("--") && !args[i - 1]?.startsWith("--"));
 if (!input || !output) {
-  console.error("Usage: node pipeline/fill-holes.mjs <in.glb> <out.glb> [--max-hole 1.5] [--max-bend 0.04] [--min-piece 0.25] [--venue venue.json] [--no-shell]");
+  console.error("Usage: node pipeline/fill-holes.mjs <in.glb> <out.glb> [--max-hole 1.5] [--max-bend 0.04] [--flat-holes 0] [--min-piece 0.25] [--venue venue.json] [--no-shell]");
   process.exit(1);
 }
 const MAX_HOLE = flag("max-hole", 1.5);
 /** A hole whose edge strays further than this from its best-fit plane is not flat enough to patch. */
 const MAX_BEND = flag("max-bend", 0.04);
 const MIN_PIECE = flag("min-piece", 0.25);
+/**
+ * Off by default. Shiny flat surfaces (a glossy wardrobe door, a mirror, a screen) scan as big holes.
+ * With --flat-holes <metres>, holes up to that perimeter are closed too when their edge is flat
+ * (within --flat-bend) and they really are holes in a surface, not the outline of a piece of it.
+ * Leave it off for venues with open doorways or windows you want to see through.
+ */
+const FLAT_HOLES = flag("flat-holes", 0);
+const FLAT_BEND = flag("flat-bend", 0.08);
 const venuePath = args.includes("--venue") ? args[args.indexOf("--venue") + 1] : null;
 const SHELL = !args.includes("--no-shell");
 
@@ -108,6 +116,7 @@ function earClip(pts) {
 
 let removedPieces = 0, removedTris = 0, filled = 0, fillTris = 0;
 const skipped = [];
+const filledFlat = [];
 const shellSources = [];
 
 for (const mesh of doc.getRoot().listMeshes()) {
@@ -218,7 +227,8 @@ for (const mesh of doc.getRoot().listMeshes()) {
       const pts3 = loop.map((id) => P(rep[id]));
       let perimeter = 0;
       for (let i = 0; i < pts3.length; i++) perimeter += len(sub(pts3[(i + 1) % pts3.length], pts3[i]));
-      if (perimeter > MAX_HOLE) {
+      const big = perimeter > MAX_HOLE;
+      if (big && perimeter > FLAT_HOLES) {
         skipped.push(perimeter);
         continue;
       }
@@ -242,7 +252,7 @@ for (const mesh of doc.getRoot().listMeshes()) {
       // isn't flat, and a flat patch across it becomes a shard cutting through the room; the backdrop
       // shell covers those from behind instead.
       const bend = Math.max(...pts3.map((p) => Math.abs(sub(p, c).reduce((s, v, k) => s + v * nn[k], 0))));
-      if (bend > MAX_BEND) {
+      if (bend > (big ? FLAT_BEND : MAX_BEND)) {
         skipped.push(perimeter);
         continue;
       }
@@ -250,7 +260,35 @@ for (const mesh of doc.getRoot().listMeshes()) {
         const d = sub(p, c);
         return [d[0] * ux[0] + d[1] * ux[1] + d[2] * ux[2], d[0] * uy[0] + d[1] * uy[1] + d[2] * uy[2]];
       });
-      const tris = earClip(pts2);
+      let tris = earClip(pts2);
+      if (big) {
+        // A big loop can also be the outer edge of a piece of surface. Then the scan has vertices
+        // inside it, on its plane, and a patch would cover them: leave those alone.
+        const onLoop = new Set(loop);
+        const lo2 = [Infinity, Infinity], hi2 = [-Infinity, -Infinity];
+        for (const q of pts2) for (let k = 0; k < 2; k++) { lo2[k] = Math.min(lo2[k], q[k]); hi2[k] = Math.max(hi2[k], q[k]); }
+        let inside = 0;
+        for (let id = 0; id < rep.length && inside <= loop.length; id++) {
+          if (onLoop.has(id)) continue;
+          const d = sub(P(rep[id]), c);
+          if (Math.abs(d[0] * nn[0] + d[1] * nn[1] + d[2] * nn[2]) > 0.05) continue;
+          const x = d[0] * ux[0] + d[1] * ux[1] + d[2] * ux[2], y = d[0] * uy[0] + d[1] * uy[1] + d[2] * uy[2];
+          if (x < lo2[0] || x > hi2[0] || y < lo2[1] || y > hi2[1]) continue;
+          let odd = false;
+          for (let i = 0, j = pts2.length - 1; i < pts2.length; j = i++) {
+            const [xi, yi] = pts2[i], [xj, yj] = pts2[j];
+            if (yi > y !== yj > y && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) odd = !odd;
+          }
+          if (odd) inside++;
+        }
+        if (inside > Math.max(20, loop.length / 2)) {
+          skipped.push(perimeter);
+          continue;
+        }
+        // A ragged outline can cross itself once flattened; earcut still makes a usable patch of it.
+        tris ??= THREE.ShapeUtils.triangulateShape(pts2.map(([x, y]) => new THREE.Vector2(x, y)), []);
+        if (!tris.length) tris = null;
+      }
       if (!tris) {
         skipped.push(perimeter); // the outline crosses itself on the plane: not a simple hole
         continue;
@@ -264,6 +302,7 @@ for (const mesh of doc.getRoot().listMeshes()) {
       }
       for (const [a, b, d] of tris) outIdx.push(base + a, base + d, base + b); // opposite winding to the boundary
       filled++;
+      if (big) filledFlat.push(perimeter);
       fillTris += tris.length;
     }
 
@@ -596,5 +635,6 @@ await io.write(output, doc);
 skipped.sort((a, b) => b - a);
 console.log(`Loose pieces removed: ${removedPieces} (${removedTris.toLocaleString()} triangles under ${MIN_PIECE} m² each)`);
 console.log(`Holes filled:        ${filled} (${fillTris.toLocaleString()} new triangles, perimeter up to ${MAX_HOLE} m)`);
+if (FLAT_HOLES) console.log(`Flat holes closed:   ${filledFlat.length} bigger ones (perimeters ${filledFlat.sort((a, b) => b - a).map((p) => p.toFixed(1) + " m").join(", ") || "none"})`);
 console.log(`Left open:           ${skipped.length} larger openings; biggest perimeters ${skipped.slice(0, 5).map((p) => p.toFixed(1) + " m").join(", ")}`);
 console.log(`Backdrop shell:      ${shellReport}`);

@@ -17,6 +17,25 @@ export function venueBase(id: string): string {
   return `${remote ? remote.replace(/\/$/, "") : `${import.meta.env.BASE_URL}venues`}/${id}/`;
 }
 
+/** One entry of venues/index.json: the venues the viewer offers to switch between. */
+export interface VenueListing {
+  id: string;
+  name: string;
+  subtitle?: string;
+}
+
+/** The list of venues to switch between (venues/index.json). Empty when there is none. */
+export async function loadVenueList(): Promise<VenueListing[]> {
+  try {
+    const res = await fetch(venueBase("index.json").replace(/\/$/, ""), { cache: "no-store" });
+    if (!res.ok) return [];
+    const list = ((await res.json()) as { venues?: VenueListing[] }).venues ?? [];
+    return list.filter((v) => typeof v?.id === "string" && /^[a-z0-9-_]+$/i.test(v.id) && typeof v.name === "string");
+  } catch {
+    return [];
+  }
+}
+
 export async function loadVenue(id: string): Promise<VenueConfig> {
   const base = venueBase(id);
   const res = await fetch(`${base}venue.json`, { cache: "no-store" });

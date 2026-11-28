@@ -3,6 +3,7 @@
 //
 //   node pipeline/stitch-scans.mjs <base.glb> <add.glb> <out.glb> [--hint x,z,yawDeg] [--radius 4]
 //   node pipeline/stitch-scans.mjs <base.glb> <add.glb> <out.glb> --anchor ax,az --at x,z --yaw deg
+//   node pipeline/stitch-scans.mjs <best.glb> <second.glb> <out.glb> --fill-gaps 0.1   (same room scanned twice)
 //
 // Both scans come off the phone Y-up in metres, so only the floor height, a turn about the vertical
 // and a shift along the floor are unknown. The script:
@@ -16,7 +17,9 @@
 // for scans that overlap too little to match on their own.
 import { NodeIO } from "@gltf-transform/core";
 import { clearNodeTransform, mergeDocuments, unpartition } from "@gltf-transform/functions";
+import sharp from "sharp";
 import * as THREE from "three";
+import { MeshBVH } from "three-mesh-bvh";
 
 const args = process.argv.slice(2);
 const opt = (name) => {
@@ -261,6 +264,49 @@ function wrapScene(doc, scene, name, matrix) {
   scene.addChild(root);
   return root;
 }
+// --fill-gaps: two scans of the SAME space. Keep the base scan whole and take from the added scan only
+// what the base is missing (triangles further than this from every base surface), so the same wall is
+// never there twice, a few centimetres apart.
+const fillGaps = opt("fill-gaps") === undefined ? null : Number(opt("fill-gaps")) || 0.1;
+if (fillGaps) {
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute("position", new THREE.BufferAttribute(TB.slice(), 3));
+  geometry.applyMatrix4(baseMatrix);
+  const bvh = new MeshBVH(geometry);
+  const v = new THREE.Vector3(), hit = {};
+  let kept = 0, dropped = 0;
+  for (const node of add.getRoot().listNodes()) {
+    const mesh = node.getMesh();
+    if (!mesh) continue;
+    const m = addMatrix.clone().multiply(new THREE.Matrix4().fromArray(node.getWorldMatrix()));
+    for (const prim of mesh.listPrimitives()) {
+      const pos = prim.getAttribute("POSITION");
+      const indices = prim.getIndices();
+      if (!indices) continue;
+      const far = new Uint8Array(pos.getCount()), e = [0, 0, 0];
+      for (let i = 0; i < pos.getCount(); i++) {
+        v.fromArray(pos.getElement(i, e)).applyMatrix4(m);
+        far[i] = bvh.closestPointToPoint(v, hit, 0, fillGaps) ? 0 : 1;
+      }
+      const idx = indices.getArray(), keep = [];
+      for (let t = 0; t < idx.length; t += 3) {
+        // A triangle stays only if all of it is new: one corner on a base surface means it overlaps.
+        if (far[idx[t]] && far[idx[t + 1]] && far[idx[t + 2]]) keep.push(idx[t], idx[t + 1], idx[t + 2]);
+      }
+      kept += keep.length / 3; dropped += (idx.length - keep.length) / 3;
+      indices.setArray(new Uint32Array(keep));
+    }
+  }
+  // The added scan now covers only a few patches, so its texture doesn't need its full size.
+  const gapTexture = Number(opt("gap-texture") ?? 2048);
+  for (const texture of add.getRoot().listTextures()) {
+    const size = texture.getSize();
+    if (!size || Math.max(...size) <= gapTexture) continue;
+    texture.setImage(new Uint8Array(await sharp(texture.getImage()).resize(gapTexture, gapTexture, { fit: "inside" }).jpeg({ quality: 88 }).toBuffer())).setMimeType("image/jpeg");
+  }
+  console.log(`Gaps  kept ${kept.toLocaleString()} triangles of the added scan that the base lacks (over ${fillGaps * 100} cm from it), dropped ${dropped.toLocaleString()} it already has`);
+}
+
 const baseScene = base.getRoot().getDefaultScene() ?? base.getRoot().listScenes()[0];
 wrapScene(base, baseScene, "base-scan", baseMatrix);
 const addScene = add.getRoot().getDefaultScene() ?? add.getRoot().listScenes()[0];

@@ -84,6 +84,13 @@ body {
     backdrop-filter: blur(10px);
     -webkit-backdrop-filter: blur(10px);
   }
+  /* Solid, not glass: a blur inside the already-blurred top bar doesn't render, and text must stay readable. */
+  .venue-menu {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    box-shadow: 0 10px 30px rgb(0 0 0 / 0.18);
+  }
   .chip {
     display: inline-flex;
     align-items: center;

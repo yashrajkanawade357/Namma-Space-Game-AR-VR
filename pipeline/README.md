@@ -92,6 +92,17 @@ Then open the doorway for walking with a small `cleanup` zone over both door lea
 the threshold (see the hostel floor's `venue.json`). Every output has its transforms baked into the
 vertices and its floor at y = 0.
 
+**The same room scanned twice** fills each scan's blind spots from the other. Put the better scan first
+and add `--fill-gaps`:
+
+```bash
+node pipeline/stitch-scans.mjs room-b.glb room-a.glb room.glb --fill-gaps 0.1
+```
+
+The first scan stays whole; from the second only the triangles further than 10 cm from every surface of
+the first are kept (its texture shrunk to `--gap-texture 2048`), so no wall is there twice. The house room
+is built this way: 5,372 triangles of the second scan filled gaps in the first's 257,267.
+
 ## Fill holes and gaps
 
 Phone scans leave gaps where the camera never pointed: most of a ceiling, a strip of wall above a door, a
@@ -102,7 +113,11 @@ node pipeline/fill-holes.mjs public/venues/home/home.glb public/venues/home/home
 ```
 
 - **Loose fragments** under 0.25 m² (floating slivers) are removed.
-- **Small holes** (perimeter up to 4 m) are closed, coloured from the scan's texture around their edge.
+- **Small holes** (flat, perimeter up to 1.5 m) are closed, coloured from the scan's texture around their edge.
+- **Big flat holes**, only with `--flat-holes <perimeter m>`: shiny flat surfaces (a glossy wardrobe door, a
+  mirror, a screen) scan as holes metres around. This closes holes up to that perimeter whose edge is flat
+  within `--flat-bend` (8 cm), in the colours around them. Leave it off where a doorway or window should
+  stay open. The house room uses `--flat-holes 8 --flat-bend 0.2` for its red wardrobe doors.
 - **A backdrop shell** covers the big gaps from behind: a floor just under the lowest scanned point of each
   20 cm cell, a ceiling just above the highest, and walls just outside everything scanned, in the scan's
   own floor, tile, paint and ceiling colours. Real surfaces always stay in front, so it only shows through
