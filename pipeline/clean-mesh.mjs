@@ -10,7 +10,10 @@
 //           stretched sheet across a doorway. Leave y0 above the floor to keep the floor.
 // --cut-flat: the same boxes, but only what is not upright goes (flaps hanging under a ceiling); walls,
 //           curtains and door frames in the box stay.
-// --keep:   boxes that --cut and --cut-flat leave alone (a fan or a lamp inside a box being cleared).
+// --cut-touch: the same boxes, but a triangle goes if any of its corners is inside. A flat door or panel
+//           is a few big triangles whose centres can lie outside the box; this clears an opening fully.
+// --cut-clip: the same boxes, cut exactly: triangles crossing a face are trimmed there (a clean doorway).
+// --keep:   boxes that the cuts leave alone (a fan or a lamp inside a box being cleared).
 // --max-edge: drop slanted triangles with an edge longer than this (metres; off by default). A phone
 //           scan's triangles are a few centimetres across; long ones are either a flat wall, floor or
 //           ceiling (kept: they are upright or level) or a skin stretched between things at different
@@ -43,7 +46,7 @@ const boxesOf = (name) =>
     .filter(Boolean)
     .map((box) => box.split(",").map(Number))
     .map(([x0, z0, x1, z1, y0 = -Infinity, y1 = Infinity]) => ({ x: [Math.min(x0, x1), Math.max(x0, x1)], z: [Math.min(z0, z1), Math.max(z0, z1)], y: [y0, y1] }));
-const cutBoxes = [...boxesOf("cut"), ...boxesOf("cut-flat").map((box) => ({ ...box, flatOnly: true }))];
+const cutBoxes = [...boxesOf("cut"), ...boxesOf("cut-flat").map((box) => ({ ...box, flatOnly: true })), ...boxesOf("cut-touch").map((box) => ({ ...box, touch: true }))];
 const keepBoxes = boxesOf("keep");
 
 /** Removes the triangles whose centre lies in one of the --cut boxes (world coordinates). */
@@ -74,13 +77,104 @@ function cut(boxes) {
             const n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]];
             return Math.abs(n[1]) / (Math.hypot(n[0], n[1], n[2]) || 1) < 0.25;
           };
-          if (!keepBoxes.some(inside) && boxes.some((b) => inside(b) && !(b.flatOnly && upright()))) removed++;
+          const touches = (b) => P.some((q) => q[0] >= b.x[0] && q[0] <= b.x[1] && q[2] >= b.z[0] && q[2] <= b.z[1] && q[1] >= b.y[0] && q[1] <= b.y[1]);
+          if (!keepBoxes.some(inside) && boxes.some((b) => (b.touch ? touches(b) : inside(b) && !(b.flatOnly && upright())))) removed++;
           else keep.push(idx[t], idx[t + 1], idx[t + 2]);
         }
         indices.setArray(new Uint32Array(keep));
       }
     }
     console.log(`Cut     removed ${removed.toLocaleString()} triangles inside ${boxes.length} box${boxes.length === 1 ? "" : "es"}`);
+  };
+}
+
+/**
+ * --cut-clip: removes exactly what is inside each box, splitting the triangles that cross its faces
+ * (the other cuts take or leave whole triangles, which leaves a ragged edge, or a torn wall where the
+ * triangles are big). For a clean rectangular opening: a doorway, a window.
+ */
+const clipBoxes = boxesOf("cut-clip");
+function clip(boxes) {
+  return (doc) => {
+    let split = 0, removed = 0;
+    for (const mesh of doc.getRoot().listMeshes())
+      for (const prim of mesh.listPrimitives()) {
+        const indices = prim.getIndices();
+        if (!indices) continue;
+        const semantics = prim.listSemantics();
+        const accessors = semantics.map((name) => prim.getAttribute(name));
+        const sizes = accessors.map((a) => a.getElementSize());
+        const pos = prim.getAttribute("POSITION");
+        const n0 = pos.getCount();
+        const extra = accessors.map(() => []); // attribute values of the vertices added by splitting
+        const tmp = [0, 0, 0, 0];
+        const P = (i) => (i < n0 ? pos.getElement(i, [0, 0, 0]) : extra[semantics.indexOf("POSITION")].slice((i - n0) * 3, (i - n0) * 3 + 3));
+        let count = n0;
+        const made = new Map(); // one new vertex per (edge, plane), shared by the triangles either side
+        const between = (a, b, t, key) => {
+          const k = `${Math.min(a, b)}_${Math.max(a, b)}_${key}`;
+          if (made.has(k)) return made.get(k);
+          accessors.forEach((acc, s) => {
+            const read = (i) => (i < n0 ? [...acc.getElement(i, tmp)].slice(0, sizes[s]) : extra[s].slice((i - n0) * sizes[s], (i - n0 + 1) * sizes[s]));
+            const va = read(a), vb = read(b);
+            for (let c = 0; c < sizes[s]; c++) extra[s].push(va[c] + (vb[c] - va[c]) * t);
+          });
+          made.set(k, count);
+          return count++;
+        };
+        /** Splits a convex polygon (vertex indices) by axis-aligned plane p[axis] = value. */
+        const splitBy = (poly, axis, value, key) => {
+          const below = [], above = [];
+          for (let i = 0; i < poly.length; i++) {
+            const a = poly[i], b = poly[(i + 1) % poly.length];
+            const da = P(a)[axis] - value, db = P(b)[axis] - value;
+            (da < 0 ? below : above).push(a);
+            if ((da < 0) !== (db < 0)) {
+              const v = between(a, b, da / (da - db), key);
+              below.push(v); above.push(v);
+            }
+          }
+          return [below, above];
+        };
+        let idx = indices.getArray();
+        boxes.forEach((box, bi) => {
+          const out = [];
+          const lo = [box.x[0], box.y[0], box.z[0]], hi = [box.x[1], box.y[1], box.z[1]];
+          for (let t = 0; t < idx.length; t += 3) {
+            const tri = [idx[t], idx[t + 1], idx[t + 2]], pts = tri.map(P);
+            // Entirely on one side of the box: untouched.
+            if ([0, 1, 2].some((ax) => pts.every((q) => q[ax] <= lo[ax]) || pts.every((q) => q[ax] >= hi[ax]))) {
+              out.push(...tri);
+              continue;
+            }
+            let inside = tri, pieces = [];
+            for (let ax = 0; ax < 3 && inside.length >= 3; ax++) {
+              let part;
+              [part, inside] = splitBy(inside, ax, lo[ax], `${bi}l${ax}`); // below the low face: outside
+              if (part.length >= 3) pieces.push(part);
+              if (inside.length < 3) break;
+              [inside, part] = splitBy(inside, ax, hi[ax], `${bi}h${ax}`); // above the high face: outside
+              if (part.length >= 3) pieces.push(part);
+            }
+            if (pieces.length) split++;
+            else removed++;
+            for (const poly of pieces) for (let k = 1; k + 1 < poly.length; k++) out.push(poly[0], poly[k], poly[k + 1]);
+          }
+          idx = out;
+        });
+        if (count > n0)
+          accessors.forEach((acc, s) => {
+            const all = new Float32Array(count * sizes[s]);
+            for (let i = 0; i < n0; i++) {
+              acc.getElement(i, tmp);
+              for (let c = 0; c < sizes[s]; c++) all[i * sizes[s] + c] = tmp[c];
+            }
+            all.set(extra[s], n0 * sizes[s]);
+            acc.setNormalized(false).setArray(all);
+          });
+        indices.setArray(new Uint32Array(idx));
+      }
+    console.log(`Clip    ${boxes.length} box${boxes.length === 1 ? "" : "es"}: ${removed.toLocaleString()} triangles removed, ${split.toLocaleString()} trimmed at the faces`);
   };
 }
 
@@ -201,6 +295,7 @@ console.log(`Input  ${input}: ${before.toLocaleString()} triangles (${mb(input)}
 
 await doc.transform(
   ...(cutBoxes.length ? [cut(cutBoxes)] : []),
+  ...(clipBoxes.length ? [clip(clipBoxes)] : []),
   ...(maxEdge > 0 || ceilingEdge > 0 ? [dropStretched(maxEdge, ceilingEdge, ceilingFrom)] : []),
   weld(),
   removeDebris(flag("debris", 0.005)),

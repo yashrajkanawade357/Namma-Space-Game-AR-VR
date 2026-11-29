@@ -35,7 +35,7 @@ const flag = (name, fallback) => {
 };
 const [input, output] = args.filter((a, i) => !a.startsWith("--") && !args[i - 1]?.startsWith("--"));
 if (!input || !output) {
-  console.error("Usage: node pipeline/fill-holes.mjs <in.glb> <out.glb> [--max-hole 1.5] [--max-bend 0.04] [--flat-holes 0] [--flat-zone x0,z0,x1,z1] [--flat-skip boxes] [--flat-bend-in bend,x0,z0,x1,z1] [--flat-ceiling] [--ceiling-zone zones] [--plain-walls] [--tone f,l,h,c] [--min-piece 0.25] [--venue venue.json] [--no-shell]");
+  console.error("Usage: node pipeline/fill-holes.mjs <in.glb> <out.glb> [--max-hole 1.5] [--max-bend 0.04] [--flat-holes 0] [--flat-zone x0,z0,x1,z1] [--flat-skip boxes] [--flat-bend-in bend,x0,z0,x1,z1] [--flat-ceiling] [--ceiling-zone zones] [--plain-walls] [--tone f,l,h,c] [--shell-margin 2] [--shell-smooth 0.25] [--min-piece 0.25] [--venue venue.json] [--no-shell]");
   process.exit(1);
 }
 const MAX_HOLE = flag("max-hole", 1.5);
@@ -89,6 +89,15 @@ const ceilingZoneAt = (x, z) => CEILING_ZONES.find(([x0, z0, x1, z1]) => x >= Ma
  * (default 0.6,0.6,0.75,0.75); raise the floor's for glossy tiles that mirror the furniture.
  */
 const PLAIN_WALLS = args.includes("--plain-walls");
+/**
+ * How far outside the scan the backdrop walls stand: --shell-margin in 20 cm cells (default 2), and
+ * --shell-smooth, how far (metres, default 0.25) their outline may be straightened. The defaults suit
+ * venues with slanted walls. Where walls run along the grid, "--shell-margin 0 --shell-smooth 0.05" puts
+ * the backdrop wall within 20 cm of the real one, so a gap at the foot of a wall shows wall, not a
+ * strip of floor running away under it.
+ */
+const SHELL_MARGIN = flag("shell-margin", 2);
+const SHELL_SMOOTH = flag("shell-smooth", 0.25);
 const TONE = args.includes("--tone") ? args[args.indexOf("--tone") + 1].split(",").map(Number) : [0.6, 0.6, 0.75, 0.75];
 
 const io = new NodeIO().registerExtensions(ALL_EXTENSIONS);
@@ -456,7 +465,9 @@ function buildShell(sources) {
   // Local colours: the scan's average colour per metre of floor plan, for each kind of surface, so the
   // filler seen through a hole in a cream wall is cream and through a hole in light tiles is light.
   // (One colour for the whole venue made every hole outline stand out as a dark shard.)
-  const LOCAL = 1.0;
+  // --local: the size (metres) of the squares the scan's colours are averaged over. Smaller follows
+  // shading along a wall more closely; too small and a square has too few samples to trust.
+  const LOCAL = flag("local", 1.0);
   const local = { floor: new Map(), low: new Map(), high: new Map(), ceil: new Map() };
   const kindOf = (t) =>
     t.ny > 0.8 && Math.abs(t.cy - floor) < 0.12 ? "floor"
@@ -585,7 +596,7 @@ function buildShell(sources) {
     }
   }
   for (let i = 0; i < W * H; i++) if (!outside[i] || seen[i]) plan[i] = 1;
-  for (let k = 0; k < 2; k++) plan = morph(plan, true);
+  for (let k = 0; k < SHELL_MARGIN; k++) plan = morph(plan, true);
 
   // Geometry: a floor and ceiling quad per cell at that cell's safe height, walls along the outline.
   // Floor and walls are solid (you can't fall through a floor gap or walk out through a wall gap);
@@ -674,7 +685,7 @@ function buildShell(sources) {
       const d = Math.hypot(p[0] - loop[0][0], p[1] - loop[0][1]);
       if (d > farD) [farD, farI] = [d, i];
     });
-    const ring = [...simplify(loop.slice(0, farI + 1), 0.25).slice(0, -1), ...simplify([...loop.slice(farI), loop[0]], 0.25).slice(0, -1)];
+    const ring = [...simplify(loop.slice(0, farI + 1), SHELL_SMOOTH).slice(0, -1), ...simplify([...loop.slice(farI), loop[0]], SHELL_SMOOTH).slice(0, -1)];
     for (let i = 0; i < ring.length; i++) {
       const p = ring[i], q = ring[(i + 1) % ring.length];
       wallEdges++;

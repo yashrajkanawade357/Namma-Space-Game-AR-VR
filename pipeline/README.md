@@ -151,6 +151,12 @@ node pipeline/fill-holes.mjs public/venues/home/home.glb public/venues/home/home
   height just above the fans and lamps so they stay. Clear what still hangs under it with
   `clean-mesh.mjs --cut-flat "x0,z0,x1,z1,y0,y1"` (removes only what is not upright, so walls and
   curtains stay) and protect fixtures with `--keep "boxes"`. The house's hall and passage use this.
+- **A clean doorway**: `clean-mesh.mjs --cut-clip "x0,z0,x1,z1,y0,y1"` removes exactly what is inside the
+  box and trims the triangles that cross its faces, so the wall around the opening keeps a straight edge
+  (the other cuts take or leave whole triangles, and a flat wall is made of big ones).
+- **Backdrop close behind the walls**: `--shell-margin 0 --shell-smooth 0.05` for rooms whose walls run
+  along the grid, so a gap at the foot of a wall shows wall, not a strip of floor running under it;
+  `--local 0.5` samples the scan's colours in half-metre squares, which follows the shading along a wall.
 - **Backdrop options**: `--flat-ceiling` (one level ceiling instead of steps over stray points),
   `--plain-walls` (walls with one finish from floor to ceiling) and `--tone floor,low,high,ceiling`
   (which brightness of each surface to match; raise it for glossy tiles and white walls).
