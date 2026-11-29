@@ -35,7 +35,7 @@ const flag = (name, fallback) => {
 };
 const [input, output] = args.filter((a, i) => !a.startsWith("--") && !args[i - 1]?.startsWith("--"));
 if (!input || !output) {
-  console.error("Usage: node pipeline/fill-holes.mjs <in.glb> <out.glb> [--max-hole 1.5] [--max-bend 0.04] [--flat-holes 0] [--flat-zone x0,z0,x1,z1] [--flat-skip boxes] [--flat-bend-in bend,x0,z0,x1,z1] [--flat-ceiling] [--ceiling-zone zones] [--plain-walls] [--tone f,l,h,c] [--shell-margin 2] [--shell-smooth 0.25] [--min-piece 0.25] [--venue venue.json] [--no-shell]");
+  console.error("Usage: node pipeline/fill-holes.mjs <in.glb> <out.glb> [--max-hole 1.5] [--max-bend 0.04] [--flat-holes 0] [--flat-zone x0,z0,x1,z1] [--flat-skip boxes] [--flat-bend-in bend,x0,z0,x1,z1] [--flat-ceiling] [--ceiling-zone zones] [--plain-walls] [--tone f,l,h,c] [--shell-margin 2] [--shell-smooth 0.25] [--shell-floor-depth 0.08] [--panel panels] [--min-piece 0.25] [--venue venue.json] [--no-shell]");
   process.exit(1);
 }
 const MAX_HOLE = flag("max-hole", 1.5);
@@ -97,6 +97,18 @@ const PLAIN_WALLS = args.includes("--plain-walls");
  * strip of floor running away under it.
  */
 const SHELL_MARGIN = flag("shell-margin", 2);
+/** How far under the scanned floor the backdrop floor lies (metres). Less shows less of a step through a floor gap. */
+const SHELL_FLOOR_DEPTH = flag("shell-floor-depth", 0.08);
+/**
+ * --panel "x0,z0,x1,z1,y0,y1[,r,g,b];...": flat filler panels for surfaces the scan got so badly that
+ * they were cut out (clean-mesh --cut): a wall from (x0, z0) to (x1, z1) between heights y0 and y1, or,
+ * with y0 = y1, a level rectangle at that height. Coloured like the scan around them, or r,g,b (0-255)
+ * when given. For looks only; they don't stop a walker.
+ */
+const PANELS = (args.includes("--panel") ? args[args.indexOf("--panel") + 1] : "")
+  .split(";")
+  .filter(Boolean)
+  .map((panel) => panel.split(",").map(Number));
 const SHELL_SMOOTH = flag("shell-smooth", 0.25);
 const TONE = args.includes("--tone") ? args[args.indexOf("--tone") + 1].split(",").map(Number) : [0.6, 0.6, 0.75, 0.75];
 
@@ -631,7 +643,7 @@ function buildShell(sources) {
     const own = lo[o];
     const isDeep = (i) => Number.isFinite(lo[i]) && lo[i] < floor - 0.3;
     const deep = isDeep(o) && [-1, 1, -W, W, -W - 1, -W + 1, W - 1, W + 1].filter((d) => isDeep(o + d)).length >= 5;
-    const fy = deep ? own - 0.05 : Math.max(floor - 0.25, Math.min(floor - 0.08, Number.isFinite(own) ? own - 0.05 : Infinity));
+    const fy = deep ? own - 0.05 : Math.max(floor - 0.25, Math.min(floor - SHELL_FLOOR_DEPTH, Number.isFinite(own) ? own - Math.min(0.05, SHELL_FLOOR_DEPTH) : Infinity));
     const cy = ceilingZoneAt(X(x + 0.5), Z(z + 0.5)) ?? (FLAT_CEILING ? ceiling + 0.12 : Math.max(ceiling + 0.06, Number.isFinite(high) ? Math.min(high + 0.05, roof) : -Infinity));
     // Wound to face up, so it is walkable floor to the routing as well.
     const f = (xx, zz) => colAt("floor", X(xx), Z(zz), floorCol), c = (xx, zz) => colAt("ceil", X(xx), Z(zz), ceilCol);
@@ -700,6 +712,27 @@ function buildShell(sources) {
         quad(solid, [a[0], base, a[1]], [b[0], base, b[1]], [b[0], TILE, b[1]], [a[0], TILE, a[1]], la, lb, lb, la);
         quad(solid, [a[0], TILE, a[1]], [b[0], TILE, b[1]], [b[0], roof, b[1]], [a[0], roof, a[1]], ha, hb, hb, ha);
       }
+    }
+  }
+  for (const [x0, z0, x1, z1, y0, y1, r, g, b] of PANELS) {
+    const fixed = Number.isFinite(b) ? [r, g, b].map((v) => srgbToLinear(v / 255)) : null;
+    if (y0 === y1) {
+      const kind = y0 < floor + 1 ? "floor" : "ceil", fallback = kind === "floor" ? floorCol : ceilCol;
+      const col = (x, z) => fixed ?? colAt(kind, x, z, fallback);
+      const nx = Math.max(1, Math.round(Math.abs(x1 - x0) / 0.5)), nz = Math.max(1, Math.round(Math.abs(z1 - z0) / 0.5));
+      for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) {
+        const ax = x0 + ((x1 - x0) * i) / nx, bx = x0 + ((x1 - x0) * (i + 1)) / nx, az = z0 + ((z1 - z0) * j) / nz, bz = z0 + ((z1 - z0) * (j + 1)) / nz;
+        quad(lid, [ax, y0, az], [ax, y0, bz], [bx, y0, bz], [bx, y0, az], col(ax, az), col(ax, bz), col(bx, bz), col(bx, az));
+      }
+      continue;
+    }
+    // In pieces of about half a metre, each coloured where it stands, so shading carries across the panel.
+    const across = Math.max(1, Math.round(Math.hypot(x1 - x0, z1 - z0) / 0.5)), up = Math.max(1, Math.round((y1 - y0) / 0.5));
+    const col = (x, y, z) => fixed ?? (y < floor + 1.05 ? colAt("low", x, z, lowCol) : colAt("high", x, z, highCol));
+    for (let i = 0; i < across; i++) for (let j = 0; j < up; j++) {
+      const ax = x0 + ((x1 - x0) * i) / across, az = z0 + ((z1 - z0) * i) / across, bx = x0 + ((x1 - x0) * (i + 1)) / across, bz = z0 + ((z1 - z0) * (i + 1)) / across;
+      const ya = y0 + ((y1 - y0) * j) / up, yb = y0 + ((y1 - y0) * (j + 1)) / up;
+      quad(lid, [ax, ya, az], [bx, ya, bz], [bx, yb, bz], [ax, yb, az], col(ax, ya, az), col(bx, ya, bz), col(bx, yb, bz), col(ax, yb, az));
     }
   }
   const buffer = doc.getRoot().listBuffers()[0];

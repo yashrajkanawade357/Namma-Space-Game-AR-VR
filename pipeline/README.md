@@ -154,6 +154,12 @@ node pipeline/fill-holes.mjs public/venues/home/home.glb public/venues/home/home
 - **A clean doorway**: `clean-mesh.mjs --cut-clip "x0,z0,x1,z1,y0,y1"` removes exactly what is inside the
   box and trims the triangles that cross its faces, so the wall around the opening keeps a straight edge
   (the other cuts take or leave whole triangles, and a flat wall is made of big ones).
+- **Replace what the scan got wrong**: a wall the phone warped into a tilted sheet, a floor scanned in
+  humps. Cut it out with `clean-mesh.mjs --cut`, then put a flat panel in its place with
+  `fill-holes.mjs --panel "x0,z0,x1,z1,y0,y1[,r,g,b]"`: a wall from (x0, z0) to (x1, z1) between two
+  heights, or a level rectangle when y0 = y1, coloured like the scan around it (or r,g,b). Panels are for
+  looks only, so give a replaced wall a `barriers` entry in `venue.json` to keep it solid. The house uses
+  this for the wall beside its entrance, its bedroom door surround and its passage floor.
 - **Backdrop close behind the walls**: `--shell-margin 0 --shell-smooth 0.05` for rooms whose walls run
   along the grid, so a gap at the foot of a wall shows wall, not a strip of floor running under it;
   `--local 0.5` samples the scan's colours in half-metre squares, which follows the shading along a wall.
