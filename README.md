@@ -246,7 +246,7 @@ flowchart LR
 - **Click-to-reveal** looks the clicked floor point up in a grid index of POI outlines (`src/poi/spatial.ts`): the object
   under the cursor first, otherwise the smallest room around it.
 - **Tested.** `npm test` checks that routes go through doorways and never through walls on the demo flat, keep their
-  clearance, and that every tagged place in the four real scans (hostel floor, house room, hostel room, classroom)
+  clearance, and that every tagged place in the five real scans (hostel floor, house, house room, hostel room, classroom)
   is reachable from the start point.
 
 ## 🧠 Architecture
@@ -331,6 +331,7 @@ doorway/
 │   ├── index.json               the venues offered in the top bar's menu
 │   └── <venue-id>/              venue.json + cleaned scan files + pois.json
 │       ├── hostel-floor/        default venue (live): multi-room, two scans stitched
+│       ├── house/               bedroom + passage + hall, five scans stitched (in the menu)
 │       ├── house-room/          one room in fine detail, two scans merged (live, in the menu)
 │       ├── hostel/              the Round 1 room on its own
 │       ├── classroom/
@@ -407,6 +408,7 @@ and open `http://localhost:4173/`.
 | URL (after `/experience/`) | Description |
 |---|---|
 | *(none)* or `?venue=hostel-floor` | **Hostel floor**, the default, multi-room: lift lobby, passage, the hostel room (stitched in behind the passage door with `stitch-scans.mjs`), stairs and north wing. 18 places including both lifts, both beds, the stairs. Gaps filled by `fill-holes.mjs` |
+| `?venue=house` | **House**: a bedroom, a passage and a living and dining hall, five scans stitched into one walkable home (`stitch-scans.mjs`: the same space scanned twice merged with `--fill-gaps`, the pieces snapped together with `--refine`, the closed bedroom door opened with `--cut`). 21 places; walk from the entrance door to the bed. In the venue menu |
 | `?venue=house-room` | **House room**: one bedroom in fine detail (262k triangles and an 8K texture on desktop, 110k and 4K on phones), two scans of it merged with `stitch-scans.mjs --fill-gaps`, 10 places (bed, wardrobes, study desk, doors…). Also in the venue menu: click the venue's name in the top bar |
 | `?venue=hostel` | **Hostel room** on its own: the Round 1 scan, 5 places tagged |
 | `?venue=classroom` | Classroom: a second Scaniverse scan, 9.6 m × 9.2 m, 7 places (entrance, smart board, seating blocks…) |
@@ -419,7 +421,7 @@ and open `http://localhost:4173/`.
 
 The menu behind the venue name lists the venues in `public/venues/index.json` (`{ "venues": [{ "id", "name", "subtitle" }] }`); with fewer than two entries the name is plain text.
 
-**Checks:** `npm test` (22 tests: pathfinding, search, POI validation, every place reachable in every real scan), `npm run typecheck`, `npm run check:venue -- public/venues/<id>`.
+**Checks:** `npm test` (23 tests: pathfinding, search, POI validation, every place reachable in every real scan), `npm run typecheck`, `npm run check:venue -- public/venues/<id>`.
 GitHub Actions runs all of them, plus the build, on every push.
 
 ---
@@ -555,6 +557,8 @@ The project is being developed in three stages.
 - [x] Scan repair: `fill-holes.mjs` (fragments, holes, colour-matched backdrop with a solid floor), invisible
       railings (`barriers`)
 - [x] House room: one room in fine detail from two merged scans, 10 places
+- [x] House: bedroom, passage and hall from five scans, stitched through a doorway that was closed in one
+      scan, 21 places
 - [x] Venue menu in the top bar; labels hidden behind walls
 
 ### Round 03 — Augmented Reality

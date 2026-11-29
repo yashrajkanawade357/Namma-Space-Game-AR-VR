@@ -1,6 +1,7 @@
 {
   "venues": [
     { "id": "hostel-floor", "name": "Hostel floor", "subtitle": "Lift lobby, passage, a hostel room, stairs and north wing" },
+    { "id": "house", "name": "House", "subtitle": "Bedroom, passage and hall" },
     { "id": "house-room", "name": "House room", "subtitle": "One room in fine detail" }
   ]
 }

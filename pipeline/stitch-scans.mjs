@@ -4,6 +4,9 @@
 //   node pipeline/stitch-scans.mjs <base.glb> <add.glb> <out.glb> [--hint x,z,yawDeg] [--radius 4]
 //   node pipeline/stitch-scans.mjs <base.glb> <add.glb> <out.glb> --anchor ax,az --at x,z --yaw deg
 //   node pipeline/stitch-scans.mjs <best.glb> <second.glb> <out.glb> --fill-gaps 0.1   (same room scanned twice)
+// Extras: --refine snaps a placement (found or given) onto the surfaces both scans share;
+//         --cut x0,z0,x1,z1,y0,y1 removes that box from the base scan first (a door that was closed
+//         in the base scan and open in the added one; several boxes separated by ";").
 //
 // Both scans come off the phone Y-up in metres, so only the floor height, a turn about the vertical
 // and a shift along the floor are unknown. The script:
@@ -171,7 +174,7 @@ function score(field, P, yaw, tx, tz, tol, stride = 1) {
 // --- 1. Read both scans and level them -------------------------------------------------------------
 const base = await io.read(baseFile);
 const add = await io.read(addFile);
-const TB = triangles(base);
+let TB = triangles(base);
 const TA = triangles(add);
 const floorB = floorHeight(TB);
 const floorA = floorHeight(TA);
@@ -246,6 +249,122 @@ if (anchor && at && opt("yaw") !== undefined) {
   if (fit.fine < 0.15) console.warn("  ! Weak overlap: check the result in the viewer, or pass --hint x,z,yawDeg.");
 }
 
+// --refine: the placement so far is good to a few centimetres at best (a hand-given one, less). Snap it
+// onto the surfaces the two scans share: pair points on the added scan's walls and furniture with the
+// nearest base surface, solve the turn and shift that brings the pairs together, repeat with a tighter
+// reach. Floors stay at y = 0, so only heading and position move.
+const baseLevel = new THREE.Matrix4().makeTranslation(0, -floorB, 0);
+const baseSurface = () => {
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute("position", new THREE.BufferAttribute(TB.slice(), 3));
+  geometry.applyMatrix4(baseLevel);
+  return new MeshBVH(geometry);
+};
+if (args.includes("--refine")) {
+  const bvh = baseSurface();
+  // Points on the added scan's upright surfaces (floors and ceilings say nothing about position).
+  const pts = [];
+  {
+    const a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3(), n = new THREE.Vector3();
+    for (let i = 0; i < TA.length; i += 9) {
+      a.fromArray(TA, i); b.fromArray(TA, i + 3); c.fromArray(TA, i + 6);
+      n.crossVectors(b.clone().sub(a), c.clone().sub(a));
+      const area = n.length() / 2;
+      if (!area || Math.abs(n.y / (2 * area)) > 0.5) continue;
+      const y = (a.y + b.y + c.y) / 3 - floorA;
+      if (y < 0.1 || y > 2.3) continue;
+      pts.push([(a.x + b.x + c.x) / 3, y, (a.z + b.z + c.z) / 3, n.x / (2 * area), n.z / (2 * area)]);
+    }
+  }
+  const stride = Math.max(1, Math.floor(pts.length / 40000));
+  const sample = pts.filter((_, i) => i % stride === 0);
+  // Current placement as p' = R(yaw) (p - anchor) + at, with three's Y-rotation convention.
+  let deg = fit.deg, tx = fit.tx, tz = fit.tz;
+  const place = (p, out) => {
+    const r = THREE.MathUtils.degToRad(deg), co = Math.cos(r), si = Math.sin(r), x = p[0] - cx, z = p[2] - cz;
+    return out.set(x * co + z * si + tx, p[1], -x * si + z * co + tz);
+  };
+  const v = new THREE.Vector3(), hit = {};
+  // The two faces of one wall are 10-20 cm apart and belong to different rooms: only pair surfaces
+  // that face the same way.
+  const basePos = bvh.geometry.attributes.position, baseIndex = bvh.geometry.index;
+  const fa = new THREE.Vector3(), fb = new THREE.Vector3(), fc = new THREE.Vector3(), fn = new THREE.Vector3();
+  const sameFacing = (p) => {
+    const i = hit.faceIndex * 3;
+    fa.fromBufferAttribute(basePos, baseIndex ? baseIndex.getX(i) : i);
+    fb.fromBufferAttribute(basePos, baseIndex ? baseIndex.getX(i + 1) : i + 1);
+    fc.fromBufferAttribute(basePos, baseIndex ? baseIndex.getX(i + 2) : i + 2);
+    fn.crossVectors(fb.sub(fa), fc.sub(fa)).normalize();
+    const r = THREE.MathUtils.degToRad(deg), co = Math.cos(r), si = Math.sin(r);
+    return (p[3] * co + p[4] * si) * fn.x + (-p[3] * si + p[4] * co) * fn.z > 0.5;
+  };
+  let pairs = 0, rms = NaN;
+  for (const reach of [0.4, 0.3, 0.25, 0.2, 0.15, 0.12, 0.1, 0.08, 0.08, 0.06, 0.06, 0.05, 0.05]) {
+    let n = 0, px = 0, pz = 0, qx = 0, qz = 0;
+    const P = [], Q = [];
+    for (const p of sample) {
+      place(p, v);
+      if (!bvh.closestPointToPoint(v, hit, 0, reach) || !sameFacing(p)) continue;
+      P.push(v.x, v.z); Q.push(hit.point.x, hit.point.z);
+      px += v.x; pz += v.z; qx += hit.point.x; qz += hit.point.z; n++;
+    }
+    if (n < 200) break;
+    px /= n; pz /= n; qx /= n; qz /= n;
+    let sxx = 0, sxz = 0, err = 0;
+    for (let i = 0; i < P.length; i += 2) {
+      const ax = P[i] - px, az = P[i + 1] - pz, bx = Q[i] - qx, bz = Q[i + 1] - qz;
+      sxx += ax * bx + az * bz; sxz += ax * bz - az * bx;
+      err += (P[i] - Q[i]) ** 2 + (P[i + 1] - Q[i + 1]) ** 2;
+    }
+    // Counter-clockwise angle phi in the (x, z) plane is a turn of -phi about Y.
+    const phi = Math.atan2(sxz, sxx), co = Math.cos(phi), si = Math.sin(phi);
+    // New placement = D . old, with D(p) = Rccw(phi) (p - pm) + qm; apply it to the anchor's landing point.
+    const ax = tx - px, az = tz - pz;
+    tx = ax * co - az * si + qx;
+    tz = ax * si + az * co + qz;
+    deg -= THREE.MathUtils.radToDeg(phi);
+    pairs = n; rms = Math.sqrt(err / n);
+  }
+  console.log(`Refine heading ${fit.deg.toFixed(2)}° -> ${deg.toFixed(2)}°, landing (${fit.tx.toFixed(2)}, ${fit.tz.toFixed(2)}) -> (${tx.toFixed(2)}, ${tz.toFixed(2)}); ${pairs.toLocaleString()} of ${sample.length.toLocaleString()} sampled points lie on shared surfaces, ${(rms * 100).toFixed(1)} cm apart on average`);
+  if (pairs < 500) console.warn("  ! Very little shared surface: check the result in the viewer.");
+  fit = { ...fit, deg, tx, tz };
+}
+
+// --cut: boxes of the base scan to remove before merging, in its levelled frame (floor at y = 0).
+for (const box of (opt("cut") ?? "").split(";").filter(Boolean)) {
+  const [x0, z0, x1, z1, y0 = -1, y1 = 5] = box.split(",").map(Number);
+  const v = new THREE.Vector3(), e = [0, 0, 0];
+  let cut = 0;
+  for (const node of base.getRoot().listNodes()) {
+    const mesh = node.getMesh();
+    if (!mesh) continue;
+    const m = baseLevel.clone().multiply(new THREE.Matrix4().fromArray(node.getWorldMatrix()));
+    for (const prim of mesh.listPrimitives()) {
+      const pos = prim.getAttribute("POSITION"), indices = prim.getIndices();
+      if (!indices) continue;
+      const idx = indices.getArray(), keep = [];
+      for (let t = 0; t < idx.length; t += 3) {
+        let x = 0, y = 0, z = 0;
+        for (let k = 0; k < 3; k++) {
+          v.fromArray(pos.getElement(idx[t + k], e)).applyMatrix4(m);
+          x += v.x / 3; y += v.y / 3; z += v.z / 3;
+        }
+        if (x >= Math.min(x0, x1) && x <= Math.max(x0, x1) && z >= Math.min(z0, z1) && z <= Math.max(z0, z1) && y >= y0 && y <= y1) cut++;
+        else keep.push(idx[t], idx[t + 1], idx[t + 2]);
+      }
+      indices.setArray(new Uint32Array(keep));
+    }
+  }
+  console.log(`Cut   ${cut.toLocaleString()} triangles of the base scan inside (${x0}, ${z0})-(${x1}, ${z1}), y ${y0}-${y1}`);
+  // The cut region must not count as base surface when deciding what the added scan brings.
+  const kept = [];
+  for (let i = 0; i < TB.length; i += 9) {
+    const x = (TB[i] + TB[i + 3] + TB[i + 6]) / 3, y = (TB[i + 1] + TB[i + 4] + TB[i + 7]) / 3 - floorB, z = (TB[i + 2] + TB[i + 5] + TB[i + 8]) / 3;
+    if (!(x >= Math.min(x0, x1) && x <= Math.max(x0, x1) && z >= Math.min(z0, z1) && z <= Math.max(z0, z1) && y >= y0 && y <= y1)) for (let k = 0; k < 9; k++) kept.push(TB[i + k]);
+  }
+  TB = new Float32Array(kept);
+}
+
 // --- 5. Merge: base floor to y = 0, added scan turned, shifted and floored onto it --------------------
 const yaw = THREE.MathUtils.degToRad(fit.deg);
 // add' = T(fit) · R(yaw) · T(-centre, -floorA)
@@ -269,10 +388,7 @@ function wrapScene(doc, scene, name, matrix) {
 // never there twice, a few centimetres apart.
 const fillGaps = opt("fill-gaps") === undefined ? null : Number(opt("fill-gaps")) || 0.1;
 if (fillGaps) {
-  const geometry = new THREE.BufferGeometry();
-  geometry.setAttribute("position", new THREE.BufferAttribute(TB.slice(), 3));
-  geometry.applyMatrix4(baseMatrix);
-  const bvh = new MeshBVH(geometry);
+  const bvh = baseSurface();
   const v = new THREE.Vector3(), hit = {};
   let kept = 0, dropped = 0;
   for (const node of add.getRoot().listNodes()) {

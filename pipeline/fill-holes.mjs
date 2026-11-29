@@ -35,7 +35,7 @@ const flag = (name, fallback) => {
 };
 const [input, output] = args.filter((a, i) => !a.startsWith("--") && !args[i - 1]?.startsWith("--"));
 if (!input || !output) {
-  console.error("Usage: node pipeline/fill-holes.mjs <in.glb> <out.glb> [--max-hole 1.5] [--max-bend 0.04] [--flat-holes 0] [--min-piece 0.25] [--venue venue.json] [--no-shell]");
+  console.error("Usage: node pipeline/fill-holes.mjs <in.glb> <out.glb> [--max-hole 1.5] [--max-bend 0.04] [--flat-holes 0] [--flat-zone x0,z0,x1,z1] [--flat-skip boxes] [--flat-bend-in bend,x0,z0,x1,z1] [--flat-ceiling] [--plain-walls] [--tone f,l,h,c] [--min-piece 0.25] [--venue venue.json] [--no-shell]");
   process.exit(1);
 }
 const MAX_HOLE = flag("max-hole", 1.5);
@@ -46,12 +46,40 @@ const MIN_PIECE = flag("min-piece", 0.25);
  * Off by default. Shiny flat surfaces (a glossy wardrobe door, a mirror, a screen) scan as big holes.
  * With --flat-holes <metres>, holes up to that perimeter are closed too when their edge is flat
  * (within --flat-bend) and they really are holes in a surface, not the outline of a piece of it.
- * Leave it off for venues with open doorways or windows you want to see through.
+ * A doorway into a room that was scanned separately is such a hole too (each scan's floor stops at the
+ * threshold), so name the doorways to leave open: --flat-skip "x0,z0,x1,z1;..." (holes centred inside
+ * are left alone). --flat-zone x0,z0,x1,z1 does the opposite: only holes centred inside it are closed.
  */
 const FLAT_HOLES = flag("flat-holes", 0);
 const FLAT_BEND = flag("flat-bend", 0.08);
+const FLAT_ZONE = args.includes("--flat-zone") ? args[args.indexOf("--flat-zone") + 1].split(",").map(Number) : null;
+// --flat-bend-in "bend,x0,z0,x1,z1": a looser flatness inside one rectangle, for surfaces so glossy
+// that even the edge of their hole is warped (wardrobe doors), without loosening it everywhere.
+const FLAT_BEND_IN = args.includes("--flat-bend-in") ? args[args.indexOf("--flat-bend-in") + 1].split(",").map(Number) : null;
+const flatBendAt = (x, z) =>
+  FLAT_BEND_IN && x >= Math.min(FLAT_BEND_IN[1], FLAT_BEND_IN[3]) && x <= Math.max(FLAT_BEND_IN[1], FLAT_BEND_IN[3]) && z >= Math.min(FLAT_BEND_IN[2], FLAT_BEND_IN[4]) && z <= Math.max(FLAT_BEND_IN[2], FLAT_BEND_IN[4])
+    ? FLAT_BEND_IN[0]
+    : FLAT_BEND;
+const FLAT_SKIP = (args.includes("--flat-skip") ? args[args.indexOf("--flat-skip") + 1] : "").split(";").filter(Boolean).map((b) => b.split(",").map(Number));
+const inFlatZone = (x, z) =>
+  !FLAT_SKIP.some(([x0, z0, x1, z1]) => x >= Math.min(x0, x1) && x <= Math.max(x0, x1) && z >= Math.min(z0, z1) && z <= Math.max(z0, z1)) &&
+  (!FLAT_ZONE || (x >= Math.min(FLAT_ZONE[0], FLAT_ZONE[2]) && x <= Math.max(FLAT_ZONE[0], FLAT_ZONE[2]) && z >= Math.min(FLAT_ZONE[1], FLAT_ZONE[3]) && z <= Math.max(FLAT_ZONE[1], FLAT_ZONE[3])));
 const venuePath = args.includes("--venue") ? args[args.indexOf("--venue") + 1] : null;
 const SHELL = !args.includes("--no-shell");
+/**
+ * --flat-ceiling: the backdrop ceiling as one level plane just above the scanned ceiling, instead of
+ * stepping up over every stray point scanned above it (which shows through ceiling gaps as shards at
+ * different heights). For venues with one ceiling height.
+ */
+const FLAT_CEILING = args.includes("--flat-ceiling");
+/**
+ * Backdrop colours. --plain-walls: the walls have one finish from floor to ceiling (no tiled lower
+ * band), so the lower part takes its colour from the wall above, where less furniture stands in front.
+ * --tone floor,low,high,ceiling: which brightness of each surface to take, 0 darkest to 1 brightest
+ * (default 0.6,0.6,0.75,0.75); raise the floor's for glossy tiles that mirror the furniture.
+ */
+const PLAIN_WALLS = args.includes("--plain-walls");
+const TONE = args.includes("--tone") ? args[args.indexOf("--tone") + 1].split(",").map(Number) : [0.6, 0.6, 0.75, 0.75];
 
 const io = new NodeIO().registerExtensions(ALL_EXTENSIONS);
 const doc = await io.read(input);
@@ -117,6 +145,11 @@ function earClip(pts) {
 let removedPieces = 0, removedTris = 0, filled = 0, fillTris = 0;
 const skipped = [];
 const filledFlat = [];
+// Big flat patches go in a node of their own, for looks only: a patch over a gap at the foot of a wall
+// can lean across a walkway, and must never block it. What stops a walker there is the scan or the
+// backdrop behind the patch.
+const flatFill = { P: [], C: [], I: [] };
+let scanNodeForFill = null;
 const shellSources = [];
 
 for (const mesh of doc.getRoot().listMeshes()) {
@@ -252,7 +285,7 @@ for (const mesh of doc.getRoot().listMeshes()) {
       // isn't flat, and a flat patch across it becomes a shard cutting through the room; the backdrop
       // shell covers those from behind instead.
       const bend = Math.max(...pts3.map((p) => Math.abs(sub(p, c).reduce((s, v, k) => s + v * nn[k], 0))));
-      if (bend > (big ? FLAT_BEND : MAX_BEND)) {
+      if (bend > (big ? flatBendAt(c[0], c[2]) : MAX_BEND) || (big && !inFlatZone(c[0], c[2]))) {
         skipped.push(perimeter);
         continue;
       }
@@ -293,16 +326,37 @@ for (const mesh of doc.getRoot().listMeshes()) {
         skipped.push(perimeter); // the outline crosses itself on the plane: not a simple hole
         continue;
       }
-      // Colour: the scan's texture at each edge vertex.
+      // Colour: the scan's texture at each edge vertex. A big patch gets one colour instead, the
+      // surface's own (the brighter half of its edge; the rest is shadow in the gap and stray pixels),
+      // or it shows as a web of streaks from every dark spot on its edge.
       const base = outPos.length / 3;
-      for (let i = 0; i < loop.length; i++) {
-        outPos.push(...pts3[i]);
-        const t = uvOf.get(loop[i]);
-        outCol.push(...(t ? sample(t[0], t[1]) : [0.8, 0.8, 0.8]));
+      const edge = loop.map((id) => {
+        const t = uvOf.get(id);
+        return t ? sample(t[0], t[1]) : [0.8, 0.8, 0.8];
+      });
+      let flat = null;
+      if (big) {
+        const byLight = [...edge].sort((p, q) => p[0] + p[1] + p[2] - (q[0] + q[1] + q[2]));
+        const band = byLight.slice(Math.floor(byLight.length * 0.5), Math.max(Math.floor(byLight.length * 0.5) + 1, Math.ceil(byLight.length * 0.85)));
+        flat = [0, 1, 2].map((k) => band.reduce((sum, col) => sum + col[k], 0) / band.length);
       }
-      for (const [a, b, d] of tris) outIdx.push(base + a, base + d, base + b); // opposite winding to the boundary
+      if (big) {
+        const first = flatFill.P.length / 3;
+        for (let i = 0; i < loop.length; i++) {
+          flatFill.P.push(...pts3[i]);
+          flatFill.C.push(...flat);
+        }
+        for (const [a, b, d] of tris) flatFill.I.push(first + a, first + d, first + b);
+        scanNodeForFill ??= doc.getRoot().listNodes().find((n) => n.getMesh() === mesh) ?? null;
+      } else {
+        for (let i = 0; i < loop.length; i++) {
+          outPos.push(...pts3[i]);
+          outCol.push(...edge[i]);
+        }
+        for (const [a, b, d] of tris) outIdx.push(base + a, base + d, base + b); // opposite winding to the boundary
+      }
       filled++;
-      if (big) filledFlat.push(perimeter);
+      if (big) filledFlat.push({ perimeter, at: c, facing: Math.abs(nn[1]) > 0.7 ? (c[1] > 1.5 ? "ceiling" : "floor") : "wall" });
       fillTris += tris.length;
     }
 
@@ -321,6 +375,20 @@ for (const mesh of doc.getRoot().listMeshes()) {
 
 // --- Backdrop shell ---------------------------------------------------------------------------------------------
 let shellReport = "skipped";
+if (flatFill.I.length) {
+  const buffer = doc.getRoot().listBuffers()[0];
+  const prim = doc
+    .createPrimitive()
+    .setAttribute("POSITION", doc.createAccessor().setType("VEC3").setArray(new Float32Array(flatFill.P)).setBuffer(buffer))
+    .setAttribute("COLOR_0", doc.createAccessor().setType("VEC3").setArray(new Float32Array(flatFill.C)).setBuffer(buffer))
+    .setIndices(doc.createAccessor().setType("SCALAR").setArray(new Uint32Array(flatFill.I)).setBuffer(buffer))
+    .setMaterial(doc.createMaterial("flat-hole-fill").setBaseColorFactor([1, 1, 1, 1]).setMetallicFactor(0).setRoughnessFactor(1).setDoubleSided(true));
+  const node = doc.createNode("flat-hole-fill").setMesh(doc.createMesh("flat-hole-fill").addPrimitive(prim)).setExtras({ doorwayVisualOnly: true });
+  const parent = scanNodeForFill?.getParentNode();
+  if (parent) parent.addChild(node);
+  else (doc.getRoot().getDefaultScene() ?? doc.getRoot().listScenes()[0]).addChild(node);
+  if (scanNodeForFill) node.setMatrix(scanNodeForFill.getMatrix());
+}
 if (SHELL && shellSources.length) shellReport = buildShell(shellSources);
 
 function buildShell(sources) {
@@ -398,7 +466,7 @@ function buildShell(sources) {
   }
   // The surface's own colour rather than its average: shadows, grout and door frames pull an average
   // down, so take the band around a brightness percentile (lighter for walls and ceiling).
-  const AT = { floor: 0.6, low: 0.6, high: 0.75, ceil: 0.75 };
+  const AT = { floor: TONE[0], low: TONE[1], high: TONE[2], ceil: TONE[3] };
   const pickColour = (kind, cols) => {
     const sorted = [...cols].sort((p, q) => p[0] + p[1] + p[2] - (q[0] + q[1] + q[2]));
     const lo = Math.floor(sorted.length * (AT[kind] - 0.15)), hi = Math.max(lo + 1, Math.ceil(sorted.length * (AT[kind] + 0.15)));
@@ -541,7 +609,7 @@ function buildShell(sources) {
     const isDeep = (i) => Number.isFinite(lo[i]) && lo[i] < floor - 0.3;
     const deep = isDeep(o) && [-1, 1, -W, W, -W - 1, -W + 1, W - 1, W + 1].filter((d) => isDeep(o + d)).length >= 5;
     const fy = deep ? own - 0.05 : Math.max(floor - 0.25, Math.min(floor - 0.08, Number.isFinite(own) ? own - 0.05 : Infinity));
-    const cy = Math.max(ceiling + 0.06, Number.isFinite(high) ? Math.min(high + 0.05, roof) : -Infinity);
+    const cy = FLAT_CEILING ? ceiling + 0.12 : Math.max(ceiling + 0.06, Number.isFinite(high) ? Math.min(high + 0.05, roof) : -Infinity);
     // Wound to face up, so it is walkable floor to the routing as well.
     const f = (xx, zz) => colAt("floor", X(xx), Z(zz), floorCol), c = (xx, zz) => colAt("ceil", X(xx), Z(zz), ceilCol);
     quad(solid, [X(x), fy, Z(z)], [X(x), fy, Z(z + 1)], [X(x + 1), fy, Z(z + 1)], [X(x + 1), fy, Z(z)], f(x, z), f(x, z + 1), f(x + 1, z + 1), f(x + 1, z));
@@ -551,14 +619,17 @@ function buildShell(sources) {
   const base = Math.min(floor - 0.08, ...Array.from(lo).filter(Number.isFinite).map((v) => v - 0.05));
   // Walls follow the outline of the footprint: trace its edges into loops (grid corners, footprint
   // on the left), straighten them (Douglas-Peucker, 25 cm) so diagonals don't come out as steps.
+  // A corner where two parts of the footprint touch diagonally has two edges leaving it, so each
+  // corner keeps a list.
   const nextEdge = new Map();
+  const addEdge = (from, to) => (nextEdge.get(from) ?? nextEdge.set(from, []).get(from)).push(to);
   const corner = (x, z) => z * (W + 1) + x;
   for (let z = 1; z < H - 1; z++) for (let x = 1; x < W - 1; x++) {
     if (!plan[z * W + x]) continue;
-    if (!plan[(z - 1) * W + x]) nextEdge.set(corner(x + 1, z), corner(x, z)); // north edge, walked west
-    if (!plan[(z + 1) * W + x]) nextEdge.set(corner(x, z + 1), corner(x + 1, z + 1)); // south edge, walked east
-    if (!plan[z * W + x - 1]) nextEdge.set(corner(x, z), corner(x, z + 1)); // west edge, walked south
-    if (!plan[z * W + x + 1]) nextEdge.set(corner(x + 1, z + 1), corner(x + 1, z)); // east edge, walked north
+    if (!plan[(z - 1) * W + x]) addEdge(corner(x + 1, z), corner(x, z)); // north edge, walked west
+    if (!plan[(z + 1) * W + x]) addEdge(corner(x, z + 1), corner(x + 1, z + 1)); // south edge, walked east
+    if (!plan[z * W + x - 1]) addEdge(corner(x, z), corner(x, z + 1)); // west edge, walked south
+    if (!plan[z * W + x + 1]) addEdge(corner(x + 1, z + 1), corner(x + 1, z)); // east edge, walked north
   }
   const toXZ = (c) => [X(c % (W + 1)), Z(Math.floor(c / (W + 1)))];
   const simplify = (pts, tol) => {
@@ -575,17 +646,16 @@ function buildShell(sources) {
     if (far <= tol) return [a0, b0];
     return [...simplify(pts.slice(0, idx + 1), tol).slice(0, -1), ...simplify(pts.slice(idx), tol)];
   };
-  const visited = new Set();
-  for (const start of nextEdge.keys()) {
-    if (visited.has(start)) continue;
+  // Every corner has as many edges arriving as leaving, so following unused edges from a corner
+  // always comes back to it: each walk is a closed loop.
+  for (const start of nextEdge.keys()) while (nextEdge.get(start).length) {
     const loop = [];
     let c = start;
-    while (c !== undefined && !visited.has(c)) {
-      visited.add(c);
+    do {
       loop.push(toXZ(c));
-      c = nextEdge.get(c);
-    }
-    if (loop.length < 3) continue;
+      c = nextEdge.get(c).pop();
+    } while (c !== undefined && c !== start);
+    if (c === undefined || loop.length < 3) continue;
     // Split the closed loop at its first point and its farthest point, simplify both halves.
     let farI = 0, farD = -1;
     loop.forEach((p, i) => {
@@ -601,7 +671,8 @@ function buildShell(sources) {
       for (let k = 0; k < steps; k++) {
         const a = [p[0] + ((q[0] - p[0]) * k) / steps, p[1] + ((q[1] - p[1]) * k) / steps];
         const b = [p[0] + ((q[0] - p[0]) * (k + 1)) / steps, p[1] + ((q[1] - p[1]) * (k + 1)) / steps];
-        const la = colAt("low", a[0], a[1], lowCol), lb = colAt("low", b[0], b[1], lowCol);
+        const lowKind = PLAIN_WALLS ? "high" : "low";
+        const la = colAt(lowKind, a[0], a[1], PLAIN_WALLS ? highCol : lowCol), lb = colAt(lowKind, b[0], b[1], PLAIN_WALLS ? highCol : lowCol);
         const ha = colAt("high", a[0], a[1], highCol), hb = colAt("high", b[0], b[1], highCol);
         quad(solid, [a[0], base, a[1]], [b[0], base, b[1]], [b[0], TILE, b[1]], [a[0], TILE, a[1]], la, lb, lb, la);
         quad(solid, [a[0], TILE, a[1]], [b[0], TILE, b[1]], [b[0], roof, b[1]], [a[0], roof, a[1]], ha, hb, hb, ha);
@@ -635,6 +706,9 @@ await io.write(output, doc);
 skipped.sort((a, b) => b - a);
 console.log(`Loose pieces removed: ${removedPieces} (${removedTris.toLocaleString()} triangles under ${MIN_PIECE} m² each)`);
 console.log(`Holes filled:        ${filled} (${fillTris.toLocaleString()} new triangles, perimeter up to ${MAX_HOLE} m)`);
-if (FLAT_HOLES) console.log(`Flat holes closed:   ${filledFlat.length} bigger ones (perimeters ${filledFlat.sort((a, b) => b - a).map((p) => p.toFixed(1) + " m").join(", ") || "none"})`);
+if (FLAT_HOLES) {
+  console.log(`Flat holes closed:   ${filledFlat.length} bigger ones`);
+  for (const h of filledFlat.sort((a, b) => b.perimeter - a.perimeter)) console.log(`  · ${h.perimeter.toFixed(1)} m around, ${h.facing} at (${h.at.map((v) => v.toFixed(2)).join(", ")})`);
+}
 console.log(`Left open:           ${skipped.length} larger openings; biggest perimeters ${skipped.slice(0, 5).map((p) => p.toFixed(1) + " m").join(", ")}`);
 console.log(`Backdrop shell:      ${shellReport}`);

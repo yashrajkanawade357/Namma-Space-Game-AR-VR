@@ -103,6 +103,30 @@ The first scan stays whole; from the second only the triangles further than 10 c
 the first are kept (its texture shrunk to `--gap-texture 2048`), so no wall is there twice. The house room
 is built this way: 5,372 triangles of the second scan filled gaps in the first's 257,267.
 
+**Snap, open a door, drop the junk.** Three more options for joining rooms:
+
+- `--refine` snaps a placement (found, or given with `--anchor/--at/--yaw`) onto the surfaces both scans
+  share, pairing only surfaces that face the same way, so the two faces of one wall are never confused.
+  It reports how far apart the shared surfaces end up (about 3 cm on the house).
+- `--cut x0,z0,x1,z1,y0,y1` removes that box from the first scan before merging: a door that was closed in
+  one scan and open in the other.
+- `clean-mesh.mjs --cut "boxes"` removes boxes from a finished mesh (the mirror image of a room scanned
+  "behind" a TV, a glimpse of a room that was never scanned inside), and `--max-edge 0.2` drops skins
+  stretched between things at different depths (`--max-edge-ceiling 0.08,2.25` is stricter near the
+  ceiling). Walls, floors and ceilings are kept whatever their triangle size.
+
+The house (bedroom, passage and hall) is five scans joined this way:
+
+```bash
+# hall: two scans of it, the second only filling gaps
+node pipeline/stitch-scans.mjs hall-a.glb hall-b.glb hall.glb --fill-gaps 0.1 --refine
+# + passage: a rough placement by hand, snapped by --refine
+node pipeline/stitch-scans.mjs hall.glb passage.glb hall-passage.glb --anchor 0,0 --at 1.4,-0.95 --yaw 0 --refine --fill-gaps 0.1
+node pipeline/clean-mesh.mjs hall-passage.glb hall-passage.glb --triangles 9999999 --texture 8192 --debris 0 --max-edge 0.2 --max-edge-ceiling 0.08,2.25
+# + bedroom, through its door (closed in the bedroom scan, open in the passage scan)
+node pipeline/stitch-scans.mjs bedroom.glb hall-passage.glb house.glb --anchor 1.83,-3.67 --at 1.03,0.5 --yaw 90 --refine --cut 1.25,0.96,1.7,1.78,0.05,2.07 --fill-gaps 0.1
+```
+
 ## Fill holes and gaps
 
 Phone scans leave gaps where the camera never pointed: most of a ceiling, a strip of wall above a door, a
@@ -118,6 +142,12 @@ node pipeline/fill-holes.mjs public/venues/home/home.glb public/venues/home/home
   mirror, a screen) scan as holes metres around. This closes holes up to that perimeter whose edge is flat
   within `--flat-bend` (8 cm), in the colours around them. Leave it off where a doorway or window should
   stay open. The house room uses `--flat-holes 8 --flat-bend 0.2` for its red wardrobe doors.
+  In a multi-room venue, name the doorways to leave open with `--flat-skip "x0,z0,x1,z1;..."`, and loosen
+  the flatness for one room only with `--flat-bend-in bend,x0,z0,x1,z1`. These patches get one colour
+  each and are for looks only: they never block a walker.
+- **Backdrop options**: `--flat-ceiling` (one level ceiling instead of steps over stray points),
+  `--plain-walls` (walls with one finish from floor to ceiling) and `--tone floor,low,high,ceiling`
+  (which brightness of each surface to match; raise it for glossy tiles and white walls).
 - **A backdrop shell** covers the big gaps from behind: a floor just under the lowest scanned point of each
   20 cm cell, a ceiling just above the highest, and walls just outside everything scanned, in the scan's
   own floor, tile, paint and ceiling colours. Real surfaces always stay in front, so it only shows through
