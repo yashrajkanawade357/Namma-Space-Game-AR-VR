@@ -21,3 +21,6 @@ public/venues/*/*.ply
 test/capture
 docs/assets
 brag-output
+# Rebuilt test venues (test/capture/*/build.sh): never deployed.
+public/venues/*-test
+captures

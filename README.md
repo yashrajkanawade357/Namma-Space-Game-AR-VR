@@ -338,7 +338,7 @@ doorway/
 │       └── katpadi/             splat example
 │
 ├── pipeline/                    clean-mesh, stitch-scans, fill-holes, points-to-venue, compress-splat, check-venue
-├── test/                        real sample capture + rebuild steps, and a synthetic test room
+├── test/                        every raw capture + scripts that rebuild each venue, and a synthetic test room
 ├── landing/                     landing site; the viewer is served at /experience/
 ├── docs/                        SOP.md, task lists, README images
 ├── .github/workflows/ci.yml     type-check, tests, venue checks and build on every push

@@ -12,3 +12,6 @@ captures/
 *.ply
 !test/**/*.ply
 .vercel
+
+# Venues rebuilt from test/capture by the build scripts there.
+public/venues/*-test/
