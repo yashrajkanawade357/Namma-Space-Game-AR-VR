@@ -1,0 +1,46 @@
+{
+  "id": "friend-living-room",
+  "name": "Friend’s living room",
+  "subtitle": "Original rescan connected through the back door to the House room",
+  "collider": {
+    "url": "friend-living-room-doorway-repair.glb",
+    "position": [
+      0,
+      0,
+      0
+    ],
+    "rotation": [
+      0,
+      0,
+      0
+    ],
+    "scale": 1,
+    "hiResUrl": "friend-living-room-doorway-repair.glb"
+  },
+  "spawn": {
+    "position": [
+      0,
+      0,
+      0
+    ],
+    "yaw": 0
+  },
+  "eyeHeight": 1.6,
+  "credits": [
+    "Scaniverse capture supplied by user",
+    "House room scan from the existing House venue"
+  ],
+  "walkableFloor": [
+    {
+      "position": [
+        0.85,
+        -0.035,
+        -3.84
+      ],
+      "size": [
+        1.2,
+        1.72
+      ]
+    }
+  ]
+}
