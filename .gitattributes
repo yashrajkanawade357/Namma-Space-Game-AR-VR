@@ -1,2 +1,6 @@
 # Shell scripts must keep LF line endings, or bash fails on Windows checkouts.
 *.sh text eol=lf
+# Scan files are binary: never convert line endings in them, never diff them as text.
+*.glb binary
+*.ply binary
+*.spz binary
