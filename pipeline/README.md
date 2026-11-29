@@ -144,7 +144,13 @@ node pipeline/fill-holes.mjs public/venues/home/home.glb public/venues/home/home
   stay open. The house room uses `--flat-holes 8 --flat-bend 0.2` for its red wardrobe doors.
   In a multi-room venue, name the doorways to leave open with `--flat-skip "x0,z0,x1,z1;..."`, and loosen
   the flatness for one room only with `--flat-bend-in bend,x0,z0,x1,z1`. These patches get one colour
-  each and are for looks only: they never block a walker.
+  each and are for looks only: they never block a walker. Level holes in mid-air (the gap around a
+  table or a seat) are never patched.
+- **A ceiling the phone barely caught** hangs in flaps. `--ceiling-zone "x0,z0,x1,z1,height"` puts a level
+  backdrop ceiling at that height inside the rectangle, below the scanned one, which it replaces; choose a
+  height just above the fans and lamps so they stay. Clear what still hangs under it with
+  `clean-mesh.mjs --cut-flat "x0,z0,x1,z1,y0,y1"` (removes only what is not upright, so walls and
+  curtains stay) and protect fixtures with `--keep "boxes"`. The house's hall and passage use this.
 - **Backdrop options**: `--flat-ceiling` (one level ceiling instead of steps over stray points),
   `--plain-walls` (walls with one finish from floor to ceiling) and `--tone floor,low,high,ceiling`
   (which brightness of each surface to match; raise it for glossy tiles and white walls).

@@ -35,7 +35,7 @@ const flag = (name, fallback) => {
 };
 const [input, output] = args.filter((a, i) => !a.startsWith("--") && !args[i - 1]?.startsWith("--"));
 if (!input || !output) {
-  console.error("Usage: node pipeline/fill-holes.mjs <in.glb> <out.glb> [--max-hole 1.5] [--max-bend 0.04] [--flat-holes 0] [--flat-zone x0,z0,x1,z1] [--flat-skip boxes] [--flat-bend-in bend,x0,z0,x1,z1] [--flat-ceiling] [--plain-walls] [--tone f,l,h,c] [--min-piece 0.25] [--venue venue.json] [--no-shell]");
+  console.error("Usage: node pipeline/fill-holes.mjs <in.glb> <out.glb> [--max-hole 1.5] [--max-bend 0.04] [--flat-holes 0] [--flat-zone x0,z0,x1,z1] [--flat-skip boxes] [--flat-bend-in bend,x0,z0,x1,z1] [--flat-ceiling] [--ceiling-zone zones] [--plain-walls] [--tone f,l,h,c] [--min-piece 0.25] [--venue venue.json] [--no-shell]");
   process.exit(1);
 }
 const MAX_HOLE = flag("max-hole", 1.5);
@@ -72,6 +72,16 @@ const SHELL = !args.includes("--no-shell");
  * different heights). For venues with one ceiling height.
  */
 const FLAT_CEILING = args.includes("--flat-ceiling");
+/**
+ * --ceiling-zone "x0,z0,x1,z1,height;...": inside each rectangle the backdrop ceiling sits at that
+ * height, BELOW the scanned ceiling, and so replaces it: for a ceiling the phone caught so badly that
+ * it hangs in flaps. Pick a height just above the fans and lamps, which stay visible under it.
+ */
+const CEILING_ZONES = (args.includes("--ceiling-zone") ? args[args.indexOf("--ceiling-zone") + 1] : "")
+  .split(";")
+  .filter(Boolean)
+  .map((zone) => zone.split(",").map(Number));
+const ceilingZoneAt = (x, z) => CEILING_ZONES.find(([x0, z0, x1, z1]) => x >= Math.min(x0, x1) && x <= Math.max(x0, x1) && z >= Math.min(z0, z1) && z <= Math.max(z0, z1))?.[4];
 /**
  * Backdrop colours. --plain-walls: the walls have one finish from floor to ceiling (no tiled lower
  * band), so the lower part takes its colour from the wall above, where less furniture stands in front.
@@ -285,7 +295,9 @@ for (const mesh of doc.getRoot().listMeshes()) {
       // isn't flat, and a flat patch across it becomes a shard cutting through the room; the backdrop
       // shell covers those from behind instead.
       const bend = Math.max(...pts3.map((p) => Math.abs(sub(p, c).reduce((s, v, k) => s + v * nn[k], 0))));
-      if (bend > (big ? flatBendAt(c[0], c[2]) : MAX_BEND) || (big && !inFlatZone(c[0], c[2]))) {
+      // A big level hole in mid-air is the gap around a table or a seat, not a hole in a surface.
+      const midAir = big && Math.abs(nn[1]) > 0.7 && c[1] > 0.12 && c[1] < 2.2;
+      if (midAir || bend > (big ? flatBendAt(c[0], c[2]) : MAX_BEND) || (big && !inFlatZone(c[0], c[2]))) {
         skipped.push(perimeter);
         continue;
       }
@@ -609,7 +621,7 @@ function buildShell(sources) {
     const isDeep = (i) => Number.isFinite(lo[i]) && lo[i] < floor - 0.3;
     const deep = isDeep(o) && [-1, 1, -W, W, -W - 1, -W + 1, W - 1, W + 1].filter((d) => isDeep(o + d)).length >= 5;
     const fy = deep ? own - 0.05 : Math.max(floor - 0.25, Math.min(floor - 0.08, Number.isFinite(own) ? own - 0.05 : Infinity));
-    const cy = FLAT_CEILING ? ceiling + 0.12 : Math.max(ceiling + 0.06, Number.isFinite(high) ? Math.min(high + 0.05, roof) : -Infinity);
+    const cy = ceilingZoneAt(X(x + 0.5), Z(z + 0.5)) ?? (FLAT_CEILING ? ceiling + 0.12 : Math.max(ceiling + 0.06, Number.isFinite(high) ? Math.min(high + 0.05, roof) : -Infinity));
     // Wound to face up, so it is walkable floor to the routing as well.
     const f = (xx, zz) => colAt("floor", X(xx), Z(zz), floorCol), c = (xx, zz) => colAt("ceil", X(xx), Z(zz), ceilCol);
     quad(solid, [X(x), fy, Z(z)], [X(x), fy, Z(z + 1)], [X(x + 1), fy, Z(z + 1)], [X(x + 1), fy, Z(z)], f(x, z), f(x, z + 1), f(x + 1, z + 1), f(x + 1, z));

@@ -8,6 +8,9 @@
 // --cut:    remove everything inside boxes "x0,z0,x1,z1[,y0,y1]" (metres, several separated by ";"):
 //           a mirror world scanned behind a TV or mirror, a door leaf that should stand open, a
 //           stretched sheet across a doorway. Leave y0 above the floor to keep the floor.
+// --cut-flat: the same boxes, but only what is not upright goes (flaps hanging under a ceiling); walls,
+//           curtains and door frames in the box stay.
+// --keep:   boxes that --cut and --cut-flat leave alone (a fan or a lamp inside a box being cleared).
 // --max-edge: drop slanted triangles with an edge longer than this (metres; off by default). A phone
 //           scan's triangles are a few centimetres across; long ones are either a flat wall, floor or
 //           ceiling (kept: they are upright or level) or a skin stretched between things at different
@@ -34,11 +37,14 @@ if (!input || !output) {
   console.error("Usage: node pipeline/clean-mesh.mjs <input.glb> <output.glb> [--triangles 120000] [--texture 2048]");
   process.exit(1);
 }
-const cutBoxes = (args.includes("--cut") ? args[args.indexOf("--cut") + 1] : "")
-  .split(";")
-  .filter(Boolean)
-  .map((box) => box.split(",").map(Number))
-  .map(([x0, z0, x1, z1, y0 = -Infinity, y1 = Infinity]) => ({ x: [Math.min(x0, x1), Math.max(x0, x1)], z: [Math.min(z0, z1), Math.max(z0, z1)], y: [y0, y1] }));
+const boxesOf = (name) =>
+  (args.includes(`--${name}`) ? args[args.indexOf(`--${name}`) + 1] : "")
+    .split(";")
+    .filter(Boolean)
+    .map((box) => box.split(",").map(Number))
+    .map(([x0, z0, x1, z1, y0 = -Infinity, y1 = Infinity]) => ({ x: [Math.min(x0, x1), Math.max(x0, x1)], z: [Math.min(z0, z1), Math.max(z0, z1)], y: [y0, y1] }));
+const cutBoxes = [...boxesOf("cut"), ...boxesOf("cut-flat").map((box) => ({ ...box, flatOnly: true }))];
+const keepBoxes = boxesOf("keep");
 
 /** Removes the triangles whose centre lies in one of the --cut boxes (world coordinates). */
 function cut(boxes) {
@@ -52,15 +58,23 @@ function cut(boxes) {
         const indices = prim.getIndices();
         if (!indices) continue;
         const pos = prim.getAttribute("POSITION"), idx = indices.getArray(), keep = [], e = [0, 0, 0];
+        const P = [[0, 0, 0], [0, 0, 0], [0, 0, 0]];
         for (let t = 0; t < idx.length; t += 3) {
           let x = 0, y = 0, z = 0;
           for (let k = 0; k < 3; k++) {
             pos.getElement(idx[t + k], e);
-            x += (m[0] * e[0] + m[4] * e[1] + m[8] * e[2] + m[12]) / 3;
-            y += (m[1] * e[0] + m[5] * e[1] + m[9] * e[2] + m[13]) / 3;
-            z += (m[2] * e[0] + m[6] * e[1] + m[10] * e[2] + m[14]) / 3;
+            P[k][0] = m[0] * e[0] + m[4] * e[1] + m[8] * e[2] + m[12];
+            P[k][1] = m[1] * e[0] + m[5] * e[1] + m[9] * e[2] + m[13];
+            P[k][2] = m[2] * e[0] + m[6] * e[1] + m[10] * e[2] + m[14];
+            x += P[k][0] / 3; y += P[k][1] / 3; z += P[k][2] / 3;
           }
-          if (boxes.some((b) => x >= b.x[0] && x <= b.x[1] && z >= b.z[0] && z <= b.z[1] && y >= b.y[0] && y <= b.y[1])) removed++;
+          const inside = (b) => x >= b.x[0] && x <= b.x[1] && z >= b.z[0] && z <= b.z[1] && y >= b.y[0] && y <= b.y[1];
+          const upright = () => {
+            const u = [P[1][0] - P[0][0], P[1][1] - P[0][1], P[1][2] - P[0][2]], v = [P[2][0] - P[0][0], P[2][1] - P[0][1], P[2][2] - P[0][2]];
+            const n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]];
+            return Math.abs(n[1]) / (Math.hypot(n[0], n[1], n[2]) || 1) < 0.25;
+          };
+          if (!keepBoxes.some(inside) && boxes.some((b) => inside(b) && !(b.flatOnly && upright()))) removed++;
           else keep.push(idx[t], idx[t + 1], idx[t + 2]);
         }
         indices.setArray(new Uint32Array(keep));
