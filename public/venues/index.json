@@ -1,7 +1,7 @@
 {
   "venues": [
+    { "id": "friend-living-room", "name": "Friend’s living room", "subtitle": "Living and dining areas connected to the bedroom · 24 tagged places" },
     { "id": "house", "name": "House", "subtitle": "Bedroom, passage and hall" },
-    { "id": "house-room", "name": "House room", "subtitle": "One room in fine detail" },
-    { "id": "friend-living-room", "name": "Friend’s living room", "subtitle": "Original rescan connected through the back door to the House room" }
+    { "id": "house-room", "name": "House room", "subtitle": "One room in fine detail" }
   ]
 }

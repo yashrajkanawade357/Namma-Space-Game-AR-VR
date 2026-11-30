@@ -17,6 +17,9 @@ public/venues/*/model.glb
 public/venues/*/*.jpg
 public/venues/*/*.png
 public/venues/*/*.ply
+# Editing originals remain in the repository; the viewer loads the optimized web asset.
+public/venues/friend-living-room/friend-living-room-sofa-rescan.glb
+public/venues/friend-living-room/friend-living-room-doorway-repair.glb
 # Repo-only material, not part of the site.
 test/capture
 docs/assets

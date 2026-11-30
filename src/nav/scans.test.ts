@@ -2,8 +2,11 @@ import { existsSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import * as THREE from "three";
 import { NodeIO } from "@gltf-transform/core";
+import type { MeshBVH } from "three-mesh-bvh";
+import { parsePoiFile } from "../poi/loadPois";
+import { createSearch } from "../poi/search";
+import { PoiIndex } from "../poi/spatial";
 import type { Vec3, VenueConfig } from "../venue/types";
-import type { Poi } from "../poi/types";
 import { buildCollider } from "../scene/collider";
 import { venueExtras } from "../scene/venueExtras";
 import { buildNavWorldFromCollider, findRoute, navMeshGeometryData, snapToFloor } from "./navmesh";
@@ -56,7 +59,7 @@ function floorArea(positions: Float32Array, indices: Uint32Array) {
   return area;
 }
 
-for (const id of ["hostel", "classroom", "house-room", "house"]) {
+for (const id of ["hostel", "classroom", "house-room", "house", "friend-living-room"]) {
   describe.runIf(existsSync(`public/venues/${id}/venue.json`))(`navmesh on the ${id} scan`, () => {
     it("builds a walkable floor, and every tagged place can be reached from the entrance", async () => {
       const { venue, collider } = await venueCollider(id);
@@ -72,10 +75,54 @@ for (const id of ["hostel", "classroom", "house-room", "house"]) {
       expect(snapToFloor(world, spawn)).not.toBeNull();
 
       const poisPath = `public/venues/${id}/pois.json`;
-      if (!existsSync(poisPath)) return;
-      const pois = (JSON.parse(readFileSync(poisPath, "utf8")) as { pois: Poi[] }).pois;
+      expect(existsSync(poisPath)).toBe(true);
+      const pois = parsePoiFile(JSON.parse(readFileSync(poisPath, "utf8")));
+      expect(pois.length).toBeGreaterThan(0);
       const unreachable = pois.filter((p) => !findRoute(world, spawn, { x: p.position[0], y: 0, z: p.position[2] })?.complete).map((p) => p.id);
       expect(unreachable).toEqual([]);
+      if (id === "friend-living-room") {
+        const index = new PoiIndex(pois);
+        const search = createSearch(pois);
+        for (const [query, target] of [["couch", "sofa"], ["television", "tv"], ["bed", "bedroom-bed"], ["study desk", "bedroom-study-desk"], ["clock", "wall-clock"]]) {
+          expect(search(query)[0]?.poi.id).toBe(target);
+        }
+        for (const poi of pois) expect(index.at(poi.position[0], poi.position[2])?.id).toBe(poi.id);
+        // The attached bedroom must be reached through the repaired doorway, not through its wall.
+        const bed = pois.find(p => p.id === "bedroom-bed")!;
+        const bedroomRoute = findRoute(world, spawn, { x: bed.position[0], y: 0, z: bed.position[2] })!;
+        const crossing = bedroomRoute.points.findIndex((p, i, ps) => i > 0 && ps[i - 1].z > -3.2 && p.z <= -3.2);
+        expect(crossing).toBeGreaterThan(0);
+        const a = bedroomRoute.points[crossing - 1], b = bedroomRoute.points[crossing];
+        const doorX = a.x + ((-3.2 - a.z) / (b.z - a.z)) * (b.x - a.x);
+        expect(doorX).toBeGreaterThan(0.55);
+        expect(doorX).toBeLessThan(1.2);
+        for (const poi of pois) {
+          const floor = snapToFloor(world, { x: poi.position[0], y: 0, z: poi.position[2] })!;
+          // Furniture/window labels can sit behind furniture, but must lead to a nearby floor approach.
+          expect(Math.hypot(floor.x - poi.position[0], floor.z - poi.position[2])).toBeLessThan(2.5);
+          expect(Math.abs(floor.y)).toBeLessThan(0.25);
+        }
+        const bvh = (collider.geometry as THREE.BufferGeometry & { boundsTree: MeshBVH }).boundsTree;
+        const failures: string[] = [];
+        for (const from of pois) for (const to of pois) {
+          if (from === to) continue;
+          const route = findRoute(world, { x: from.position[0], y: 0, z: from.position[2] }, { x: to.position[0], y: 0, z: to.position[2] });
+          if (!route?.complete) { failures.push(`${from.id} -> ${to.id}: no complete route`); continue; }
+          for (let i = 1; i < route.points.length; i++) {
+            const a = route.points[i - 1], b = route.points[i];
+            const start = new THREE.Vector3(a.x, 0.6, a.z);
+            const direction = new THREE.Vector3(b.x - a.x, 0, b.z - a.z);
+            const length = direction.length();
+            if (length < 0.001) continue;
+            const hit = bvh.raycastFirst(new THREE.Ray(start, direction.normalize()), THREE.DoubleSide);
+            if (hit && hit.distance < length - 0.01) failures.push(`${from.id} -> ${to.id}: obstacle on segment ${i}`);
+          }
+        }
+        expect(failures).toEqual([]);
+      }
+      world.query.destroy();
+      world.navMesh.destroy();
+      collider.geometry.dispose();
     }, 60_000);
   });
 }

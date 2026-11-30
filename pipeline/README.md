@@ -240,3 +240,18 @@ The classroom venue uses both. `npm test` then proves every tagged place is reac
 
 The finale (Dec 16) is a timed on-site capture. Log how long every step takes on each practice run in
 [`docs/SOP.md`](../docs/SOP.md) so we know where the minutes go.
+
+## Final living room delivery asset
+
+Run `node pipeline/optimize-living-room.mjs` to rebuild
+`public/venues/friend-living-room/friend-living-room-web.glb` from the original
+`friend-living-room-sofa-rescan.glb`. This retains the triangle geometry and UVs,
+removes unused lighting attributes from baked surfaces, shares identical vertices,
+and caps textures at 4K. The current download is 19.8 MB instead of 84.2 MB.
+Both desktop and mobile use this asset; the original remains available for editing.
+
+The venue's `pois.json` contains 24 tags. Bedroom tags are transformed from the
+House room coordinates with `x' = 2.22 - z`, `z' = x - 4.65` to match the attached
+scan. Living-room tags were placed using textured model renders. Run
+`npm test` to verify search, spatial picking, every destination's reachability,
+all 552 directed routes between tags, and the bedroom doorway crossing.

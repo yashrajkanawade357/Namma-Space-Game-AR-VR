@@ -406,7 +406,8 @@ and open `http://localhost:4173/`.
 
 | URL (after `/experience/`) | Description |
 |---|---|
-| *(none)* or `?venue=house` | **House**, the default: a bedroom, a passage and a living and dining hall, five scans stitched into one walkable home (`stitch-scans.mjs`: the same space scanned twice merged with `--fill-gaps`, the pieces snapped together with `--refine`, the closed bedroom door opened with `--cut`). 21 places; walk from the entrance door to the bed. In the venue menu |
+| *(none)* or `?venue=friend-living-room` | **Friend’s living room**, the Round 2 default: living room, dining area and connected bedroom. 24 tagged places with fuzzy search, clickable room zones, floor routes, turn-by-turn directions, auto-walk and POI deep links |
+| `?venue=house` | **House**: a bedroom, a passage and a living and dining hall, five scans stitched into one walkable home (`stitch-scans.mjs`: the same space scanned twice merged with `--fill-gaps`, the pieces snapped together with `--refine`, the closed bedroom door opened with `--cut`). 21 places; walk from the entrance door to the bed. In the venue menu |
 | `?venue=house-room` | **House room**: one bedroom in fine detail (262k triangles and an 8K texture on desktop, 110k and 4K on phones), two scans of it merged with `stitch-scans.mjs --fill-gaps`, 10 places (bed, wardrobes, study desk, doors…). Also in the venue menu: click the venue's name in the top bar |
 | `?venue=hostel` | **Hostel room** on its own: the Round 1 scan, 5 places tagged |
 | `?venue=classroom` | Classroom: a second Scaniverse scan, 9.6 m × 9.2 m, 7 places (entrance, smart board, seating blocks…) |
