@@ -3,7 +3,7 @@
   "name": "Friend’s living room",
   "subtitle": "Original rescan connected through the back door to the House room",
   "collider": {
-    "url": "friend-living-room-doorway-repair.glb",
+    "url": "friend-living-room-sofa-rescan.glb",
     "position": [
       0,
       0,
@@ -15,7 +15,7 @@
       0
     ],
     "scale": 1,
-    "hiResUrl": "friend-living-room-doorway-repair.glb"
+    "hiResUrl": "friend-living-room-sofa-rescan.glb"
   },
   "spawn": {
     "position": [
