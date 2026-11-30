@@ -1,0 +1,68 @@
+.floor-mini, .floor-dialog {
+  color-scheme: light;
+  color: #253a31;
+  font-family: inherit;
+  pointer-events: auto;
+}
+.floor-mini {
+  flex: none;
+  width: clamp(174px, 16vw, 224px);
+  overflow: hidden;
+  text-align: left;
+  background: #fafbf7;
+  border: 1px solid #ffffffbf;
+  border-radius: 15px;
+  box-shadow: 0 3px 14px #182b2635, 0 0 0 1px #23372d20;
+  cursor: pointer;
+}
+.floor-mini:hover .floor-caption { color: #12664c; }
+.floor-thumb { display: block; position: relative; height: clamp(170px, 17vw, 214px); }
+.floor-thumb, .floor-map-pane { background: #e8ede4; }
+.floor-drawing { display: block; width: 100%; height: 100%; overflow: hidden; }
+.floor-caption, .floor-header, .floor-action { display: flex; align-items: center; justify-content: space-between; }
+.floor-caption { border-top: 1px solid #d5dcd1; padding: 6px 12px; font-weight: 650; font-size: 12px; }
+.floor-caption span { font: 20px/1 sans-serif; }
+.floor-north { position: absolute; top: 9px; left: 10px; display: grid; justify-items: center; font: 700 9px/1.1 system-ui; color: #506356; pointer-events: none; }
+.floor-north span { font-size: 14px; }
+.floor-dialog {
+  position: fixed; inset: 0; margin: auto;
+  width: min(810px, calc(100vw - 32px)); max-width: none;
+  padding: 0; overflow: hidden; background: #fbfcf9;
+  border: 1px solid #cfd9ce; border-radius: 20px; box-shadow: 0 24px 80px #101e1b55;
+}
+.floor-dialog::backdrop { background: #14271f73; backdrop-filter: blur(4px); }
+.floor-header { padding: 16px 20px; border-bottom: 1px solid #d5ddd3; }
+.floor-header small { font-size: 12px; color: #567263; }
+.floor-header h2 { margin: 0; font: inherit; font-weight: 670; font-size: 21px; line-height: 1.25; }
+.floor-header button, .floor-zoom button { color: #324d40; width: 36px; height: 36px; background: #f5f8f3; font: 22px/1 system-ui; cursor: pointer; }
+.floor-header button { border-radius: 50%; }
+.floor-body { display: grid; grid-template-columns: minmax(0,1fr) 205px; height: min(57dvh,470px); }
+.floor-map-pane { position: relative; min-height: 0; min-width: 0; }
+.floor-scroll { width: 100%; height: 100%; overflow: auto; overscroll-behavior: contain; }
+.floor-map-pane .floor-north { left: 16px; top: 16px; }
+.floor-zoom { position: absolute; right: 14px; bottom: 14px; display: flex; overflow: hidden; border: 1px solid #c6d1c4; border-radius: 9px; box-shadow: 0 2px 6px #22382922; }
+.floor-zoom button + button { border-left: 1px solid #d5dcd1; }
+.floor-zoom button:disabled { color: #a3b2a8; cursor: default; }
+.floor-places { min-height: 0; display: flex; flex-direction: column; border-left: 1px solid #d5ddd3; }
+.floor-places input { margin: 12px; width: calc(100% - 24px); padding: 8px 10px; font: inherit; font-size: 13px; color: #223d30; background: #eef2ea; border: 1px solid #ced8ca; border-radius: 7px; }
+.floor-list { min-height: 0; overflow: auto; padding: 0 6px 8px; flex: 1; }
+.floor-list button { width: 100%; display: flex; gap: 9px; align-items: center; text-align: left; padding: 9px 10px; font-size: 13px; border-radius: 6px; cursor: pointer; }
+.floor-list button:hover, .floor-list button[aria-pressed="true"] { background: #deeadf; }
+.floor-list i { width: 8px; height: 8px; border-radius: 100%; flex-shrink: 0; }
+.floor-list p { margin: 7px; font-size: 13px; }
+.floor-action { margin: 8px; background: #195b43; color: white; padding: 9px 12px; font-size: 13px; border-radius: 8px; cursor: pointer; }
+.floor-dialog :focus-visible, .floor-mini:focus-visible { outline: 2px solid #247bd0; outline-offset: -2px; }
+@media (max-width: 860px) {
+  .floor-mini { position: absolute; right: 12px; bottom: 58px; width: 112px; }
+  .floor-thumb { height: 106px; }
+}
+@media (max-width: 639px) {
+  .floor-mini { width: 124px; right: 12px; top: 108px; bottom: auto; border-radius: 12px; }
+  .floor-thumb { height: 125px; }
+  .floor-caption { gap: 10px; padding: 5px 8px; }
+  .floor-dialog { width: calc(100vw - 20px); }
+  .floor-body { display: flex; flex-direction: column; height: min(72dvh,640px); }
+  .floor-map-pane { flex: 1 1 57%; }
+  .floor-places { flex: 1 1 43%; border-left: 0; border-top: 1px solid #d5ddd3; }
+  .floor-header { padding: 12px 16px; }
+}

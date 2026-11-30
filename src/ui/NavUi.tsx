@@ -69,7 +69,7 @@ function SearchDialog() {
   const [active, setActive] = useState(0);
   const listRef = useRef<HTMLUListElement>(null);
   const search = useMemo(() => createSearch(pois), [pois]);
-  const hits = useMemo(() => search(query, 9), [query, search]);
+  const hits = useMemo(() => search(query, pois.length), [query, search, pois.length]);
 
   // Walking distance for each hit, from where the visitor stands now.
   const distances = useMemo(() => {

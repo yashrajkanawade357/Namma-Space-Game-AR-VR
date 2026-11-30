@@ -46,6 +46,19 @@ describe("fuzzy search", () => {
   });
 });
 
+describe("friend living room search coverage", () => {
+  const pois = parsePoiFile(JSON.parse(readFileSync("public/venues/friend-living-room/pois.json", "utf8")));
+  const search = createSearch(pois);
+  it("lists all 24 tagged places with the palette's venue-sized limit", () => {
+    expect(pois).toHaveLength(24);
+    expect(search("", pois.length).map(({ poi }) => poi.id)).toEqual(pois.map((poi) => poi.id));
+    expect(search("   ", pois.length)).toHaveLength(24);
+  });
+  it("still finds a place beyond the first nine entries", () => {
+    expect(search("study desk", pois.length)[0].poi.name).toBe("Study desk");
+  });
+});
+
 describe("pois.json validation", () => {
   const ok: Poi = { id: "room-1", name: "Room 1", category: "room", position: [0, 0, 0] };
   it("accepts a valid file", () => {

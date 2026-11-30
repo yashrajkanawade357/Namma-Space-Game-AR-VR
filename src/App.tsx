@@ -61,9 +61,7 @@ export default function App() {
               <TopBar venue={venue} isDemo={isDemo} />
               {pois > 0 && <SearchButton />}
             </div>
-            <div className="hidden sm:block">
-              <Minimap slice={slice} />
-            </div>
+            <Minimap slice={slice} venue={venue} />
           </div>
           <div className="mt-3 flex items-start justify-between gap-3">
             <PoiEditorPanel />
