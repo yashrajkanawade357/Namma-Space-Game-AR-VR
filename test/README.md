@@ -19,19 +19,9 @@ their own pipeline on them.
 | --- | --- | --- | --- | --- |
 | Hostel room | [`capture/hostel/`](capture/hostel) | `scan.glb`, `points.ply` | 196,646 | steps below |
 | Classroom | [`capture/classroom/`](capture/classroom) | `scan.glb`, `points.ply`, `splat.ply` (the same room as a Gaussian splat, 343,010 splats, 85 MB) | 144,171 | one command below |
-| House | [`capture/house/`](capture/house) | `bedroom-a`, `bedroom-b` (the same bedroom twice), `hall-a`, `hall-b` (the same hall twice), `passage`: each a `.glb` and a `-points.ply` | 213k to 407k each; passage 77k | `bash test/capture/house/build.sh` |
-| House room | the two bedroom scans in `capture/house/` | | | `bash test/capture/house/build.sh house-room` |
 
-The build scripts write to `public/venues/<venue>-test/` (never committed or deployed) and keep their
-intermediate files in `captures/build/`. Each one is the exact list of pipeline commands, with a comment
-on every cut and every setting, so it doubles as a worked example of a multi-scan venue. Rebuilding the
-house comes out within 0.05% of the live model's size (the alignment
-step samples the scans at random, so no two runs are bit-identical).
-
-```bash
-bash test/capture/house/build.sh            # about 4 min -> ?venue=house-test
-bash test/capture/house/build.sh house-room # about 1 min -> ?venue=house-room-test
-```
+The build script pattern writes to `public/venues/<venue>-test/` (never committed or deployed) and keeps its
+intermediate files in `captures/build/`.
 
 The classroom is a single scan, so one command rebuilds it (143,921 triangles, as on the live site):
 

@@ -59,6 +59,27 @@ export function clearDraft(venueId: string) {
   }
 }
 
+/** Toggles the in-app POI tagging editor (also available via ?edit=1). */
+export function toggleEditMode(venueId: string) {
+  const { editMode, view, loading } = useApp.getState();
+  if (loading) return;
+  if (!editMode) {
+    if (view === "walk") document.exitPointerLock?.();
+    const draft = loadDraft(venueId);
+    useApp.setState({
+      editMode: true,
+      helpOpen: false,
+      settingsOpen: false,
+      searchOpen: false,
+      view: "overview",
+      ...(draft ? { pois: draft } : {}),
+    });
+  } else {
+    useEditor.setState({ mode: "idle", editingId: null, draftZone: [] });
+    useApp.setState({ editMode: false });
+  }
+}
+
 /** Replaces the POI list everywhere (labels, search, picking) and keeps the draft. */
 export function setPois(venueId: string, pois: Poi[]) {
   useApp.setState({ pois });

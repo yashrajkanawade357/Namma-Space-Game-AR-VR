@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { isTouchDevice, toggleOverview, useApp, type Quality } from "../store";
+import { toggleEditMode } from "../poi/editorStore";
 import { loadVenueList, type VenueListing } from "../venue/loadVenue";
 import type { VenueConfig } from "../venue/types";
 
@@ -75,7 +76,7 @@ function VenueSwitcher({ venue }: { venue: VenueConfig }) {
   }, [open]);
 
   const title = (
-    <div className="min-w-0 text-left">
+    <div className="min-w-0 max-w-[180px] text-left sm:max-w-[230px] lg:max-w-[340px]">
       <div className="truncate text-[13px] font-semibold leading-tight">{venue.name}</div>
       {venue.subtitle && <div className="truncate text-[11px] leading-tight text-[var(--muted)]">{venue.subtitle}</div>}
     </div>
@@ -131,8 +132,27 @@ function IconButton({ label, onClick, pressed, children }: { label: string; onCl
   );
 }
 
-export function SettingsPanel() {
-  const { speed, quality, showCollider, showNavmesh, showLabels, navReady, settingsOpen, set } = useApp();
+export function TagPlacesButton({ venueId }: { venueId: string }) {
+  const editMode = useApp((s) => s.editMode);
+  return (
+    <button
+      type="button"
+      className={`search-trigger pointer-events-auto ${editMode ? "!border-[var(--route)] !bg-[var(--route)] !text-white" : ""}`}
+      aria-pressed={editMode}
+      title={editMode ? "Close place tagging editor" : "Add or edit place labels"}
+      onClick={() => toggleEditMode(venueId)}
+    >
+      <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <path d="M12 21s-6-5.3-6-10a6 6 0 1 1 12 0c0 4.7-6 10-6 10Z" />
+        <circle cx="12" cy="11" r="2.2" />
+      </svg>
+      <span>{editMode ? "Tagging" : "Tag places"}</span>
+    </button>
+  );
+}
+
+export function SettingsPanel({ venueId }: { venueId: string }) {
+  const { speed, quality, showCollider, showNavmesh, showLabels, navReady, settingsOpen, editMode, set } = useApp();
   if (!settingsOpen) return null;
   return (
     <section className="panel pointer-events-auto w-64 p-4" aria-label="Settings">
@@ -172,6 +192,13 @@ export function SettingsPanel() {
       <label htmlFor="labels" className="mt-3 flex items-center justify-between gap-3 text-[13px]">
         <span>Show place labels</span>
         <input id="labels" type="checkbox" checked={showLabels} onChange={(e) => set({ showLabels: e.target.checked })} className="h-4 w-4 accent-[var(--route)]" />
+      </label>
+      <label htmlFor="edit-pois" className="mt-3 flex items-center justify-between gap-3 text-[13px]">
+        <span>
+          Tag / edit places
+          <span className="block text-[11px] text-[var(--muted)]">Add labels, draw zones, export JSON</span>
+        </span>
+        <input id="edit-pois" type="checkbox" checked={editMode} onChange={() => toggleEditMode(venueId)} className="h-4 w-4 accent-[var(--route)]" />
       </label>
     </section>
   );

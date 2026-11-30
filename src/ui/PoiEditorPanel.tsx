@@ -3,7 +3,7 @@ import { useApp } from "../store";
 import { selectPoi } from "../nav/runtime";
 import { venueIdFromUrl } from "../venue/loadVenue";
 import { loadPois } from "../poi/loadPois";
-import { clearDraft, deletePoi, exportJson, setPois, updatePoi, useEditor } from "../poi/editorStore";
+import { clearDraft, deletePoi, exportJson, setPois, toggleEditMode, updatePoi, useEditor } from "../poi/editorStore";
 import { CATEGORIES, type PoiCategory } from "../poi/types";
 
 /**
@@ -70,7 +70,12 @@ export function PoiEditorPanel() {
   return (
     <aside className="panel pointer-events-auto flex max-h-[calc(100vh-230px)] w-72 flex-col overflow-hidden p-0" aria-label="Place editor">
       <div className="border-b border-[var(--line)] p-3">
-        <p className="eyebrow">Editor</p>
+        <div className="flex items-center justify-between">
+          <p className="eyebrow">Editor</p>
+          <button type="button" className="text-[12px] text-[var(--muted)] hover:text-[var(--fg)]" onClick={() => toggleEditMode(venueId)}>
+            Done
+          </button>
+        </div>
         <h2 className="display text-[16px]">Tag places</h2>
         {view !== "overview" && <p className="mt-1 text-[12px] text-[var(--warn)]">Press V for the overview to click on the scan.</p>}
         {mode !== "idle" && <p className="mt-2 rounded bg-[var(--warn-soft)] p-2 text-[12px]">{hint[mode]}</p>}

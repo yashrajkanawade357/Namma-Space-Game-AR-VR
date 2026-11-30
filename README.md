@@ -133,7 +133,7 @@ Find anything in the space and get walked to it, Google Maps style.
   way to go. **Jump there** arcs the camera over the walls and lands you facing the place.
 - **Walk me there** (**G**): the walker follows the route by itself, like a game character.
 - **Shareable directions**: the address bar carries `?poi=<id>`, so a link opens straight into navigation.
-- **Tagging editor** (`?edit=1`): click to place a POI, draw its room outline, name it, export `pois.json`.
+- **Tagging editor** (**Tag places** button in the top bar, or `?edit=1`): click to place a POI, draw its room outline, name it, export `pois.json`.
   Built for tagging a freshly scanned venue in minutes at the finale.
 
 ### 06 — What's Coming Next
@@ -330,8 +330,7 @@ doorway/
 ├── public/venues/
 │   ├── index.json               the venues offered in the top bar's menu
 │   └── <venue-id>/              venue.json + cleaned scan files + pois.json
-│       ├── house/               default venue (live): bedroom + passage + hall, five scans stitched
-│       ├── house-room/          one room in fine detail, two scans merged (live, in the menu)
+│       ├── friend-living-room/  default venue (live): living room, dining area & bedroom, 24 places
 │       ├── hostel/              the Round 1 room on its own
 │       ├── classroom/
 │       └── katpadi/             splat example
@@ -406,7 +405,7 @@ and open `http://localhost:4173/`.
 
 | URL (after `/experience/`) | Description |
 |---|---|
-| *(none)* or `?venue=friend-living-room` | **Friend’s living room**, the Round 2 default: living room, dining area and connected bedroom. 24 tagged places with fuzzy search, clickable room zones, floor routes, turn-by-turn directions, auto-walk and POI deep links |
+| *(none)* or `?venue=friend-living-room` | **Friend’s living room**, the Round 2 default: living room, dining area and connected bedroom. 24 tagged places with fuzzy search, clickable room zones, floor routes, turn-by-turn directions, auto-walk, POI deep links, and the built-in **Tag places** editor |
 | `?venue=house` | **House**: a bedroom, a passage and a living and dining hall, five scans stitched into one walkable home (`stitch-scans.mjs`: the same space scanned twice merged with `--fill-gaps`, the pieces snapped together with `--refine`, the closed bedroom door opened with `--cut`). 21 places; walk from the entrance door to the bed. In the venue menu |
 | `?venue=house-room` | **House room**: one bedroom in fine detail (262k triangles and an 8K texture on desktop, 110k and 4K on phones), two scans of it merged with `stitch-scans.mjs --fill-gaps`, 10 places (bed, wardrobes, study desk, doors…). Also in the venue menu: click the venue's name in the top bar |
 | `?venue=hostel` | **Hostel room** on its own: the Round 1 scan, 5 places tagged |
@@ -549,13 +548,11 @@ The project is being developed in three stages.
 - [x] Navigation mesh built in the browser from the scan's collision mesh (Recast)
 - [x] Obstacle-aware shortest routes (Detour), recomputed as you walk, with turn-by-turn guidance
 - [x] Route preview, jump-there and auto-walk camera transitions
-- [x] Tagging editor (`?edit=1`) and scan repairs for routing (`walkableFloor`, `cleanup`)
+- [x] Tagging editor (**Tag places** button / `?edit=1`) and scan repairs for routing (`walkableFloor`, `cleanup`)
 - [x] Tests for pathfinding on the demo flat and real scans; CI on every push
 - [x] Scan repair: `fill-holes.mjs` (fragments, holes, colour-matched backdrop with a solid floor), invisible
       railings (`barriers`)
-- [x] House room: one room in fine detail from two merged scans, 10 places
-- [x] House: bedroom, passage and hall from five scans, stitched through a doorway that was closed in one
-      scan, 21 places (now the default)
+- [x] Friend’s living room: living room, dining area and connected bedroom with 24 places (now the default)
 - [x] Venue menu in the top bar; labels hidden behind walls
 
 ### Round 03 — Augmented Reality

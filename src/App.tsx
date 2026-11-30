@@ -7,7 +7,7 @@ import type { VenueConfig } from "./venue/types";
 import { SCAN_SKY, VenueScene } from "./scene/VenueScene";
 import type { FloorSlice } from "./scene/collider";
 import { Minimap } from "./ui/Minimap";
-import { ErrorScreen, Fps, HelpOverlay, Joystick, LoadingScreen, SettingsPanel, TopBar, WalkHint } from "./ui/Hud";
+import { ErrorScreen, Fps, HelpOverlay, Joystick, LoadingScreen, SettingsPanel, TagPlacesButton, TopBar, WalkHint } from "./ui/Hud";
 import { NavPanel, NavShortcuts, PoiCard, SearchButton, SearchPalette } from "./ui/NavUi";
 import { PoiEditorPanel } from "./ui/PoiEditorPanel";
 import { useDeepLink } from "./nav/useDeepLink";
@@ -43,7 +43,18 @@ export default function App() {
           gl={{ antialias: quality !== "low", powerPreference: "high-performance" }}
           onCreated={({ gl }) => {
             gl.toneMapping = THREE.ACESFilmicToneMapping;
-            setCanvas(gl.domElement);
+            const el = gl.domElement;
+            el.addEventListener("webglcontextlost", (e) => {
+              e.preventDefault();
+              useApp.setState({
+                loading: null,
+                error: "Graphics context was lost (likely low GPU memory or disk space). Reload the page or switch Render quality to Low in Settings.",
+              });
+            });
+            el.addEventListener("webglcontextrestored", () => {
+              useApp.setState({ error: null });
+            });
+            setCanvas(el);
           }}
           className="!absolute inset-0 touch-none"
         >
@@ -57,16 +68,17 @@ export default function App() {
       {venue && (
         <div className="hud pointer-events-none absolute inset-0 z-20 flex flex-col">
           <div className="flex items-start justify-between gap-3">
-            <div className="flex min-w-0 flex-1 flex-wrap items-start gap-2 sm:flex-none">
+            <div className="flex min-w-0 flex-1 flex-wrap items-start gap-2">
               <TopBar venue={venue} isDemo={isDemo} />
               {pois > 0 && <SearchButton />}
+              <TagPlacesButton venueId={venue.id} />
             </div>
             <Minimap slice={slice} venue={venue} />
           </div>
           <div className="mt-3 flex items-start justify-between gap-3">
             <PoiEditorPanel />
             <div className="ml-auto">
-              <SettingsPanel />
+              <SettingsPanel venueId={venue.id} />
             </div>
           </div>
           <div className="mt-auto flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
