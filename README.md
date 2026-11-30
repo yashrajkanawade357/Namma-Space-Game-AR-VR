@@ -73,9 +73,9 @@ Built for the **Namma Space** challenge at **Techfest 2026–27, IIT Bombay**.
 
 Turn a smartphone scan (Scaniverse) into a walkable 3D twin, with no manual modelling.
 
-- Textured scan meshes shown with their captured lighting (the live hostel floor and house room).
-- **Multi-room venues from separate scans**: `pipeline/stitch-scans.mjs` lines two scans up by their walls and
-  merges them (the hostel floor is a floor scan with a room scan stitched in behind its door).
+- Textured scan meshes shown with their captured lighting (the live house and house room).
+- **Multi-room venues from separate scans**: `pipeline/stitch-scans.mjs` lines scans up by their walls and
+  merges them (the house stitches five scans across a bedroom, passage and hall).
 - **Two scans of the same room** fill each other's blind spots (`--fill-gaps`): the house room keeps the better
   scan whole and takes only what it lacks from the second.
 - **Gaps repaired, not hidden**: `pipeline/fill-holes.mjs` drops floating fragments, closes holes (including the
@@ -202,7 +202,7 @@ flowchart TD
 
 **Visual layer — For Looks**
 
-The visitor sees the scan as captured. For the live hostel floor and house room this is the textured mesh shown with its baked-in lighting, which looked sharpest at eye level for our captures. Gaussian splats (rendered with Spark) and coloured point clouds plug into the same slot when a capture provides them.
+The visitor sees the scan as captured. For the live house and house room this is the textured mesh shown with its baked-in lighting, which looked sharpest at eye level for our captures. Gaussian splats (rendered with Spark) and coloured point clouds plug into the same slot when a capture provides them.
 
 **Collision Mesh — For Walking**
 
@@ -246,7 +246,7 @@ flowchart LR
 - **Click-to-reveal** looks the clicked floor point up in a grid index of POI outlines (`src/poi/spatial.ts`): the object
   under the cursor first, otherwise the smallest room around it.
 - **Tested.** `npm test` checks that routes go through doorways and never through walls on the demo flat, keep their
-  clearance, and that every tagged place in the five real scans (hostel floor, house, house room, hostel room, classroom)
+  clearance, and that every tagged place in the four real scans (house, house room, hostel room, classroom)
   is reachable from the start point.
 
 ## 🧠 Architecture
@@ -330,8 +330,7 @@ doorway/
 ├── public/venues/
 │   ├── index.json               the venues offered in the top bar's menu
 │   └── <venue-id>/              venue.json + cleaned scan files + pois.json
-│       ├── hostel-floor/        default venue (live): multi-room, two scans stitched
-│       ├── house/               bedroom + passage + hall, five scans stitched (in the menu)
+│       ├── house/               default venue (live): bedroom + passage + hall, five scans stitched
 │       ├── house-room/          one room in fine detail, two scans merged (live, in the menu)
 │       ├── hostel/              the Round 1 room on its own
 │       ├── classroom/
@@ -407,8 +406,7 @@ and open `http://localhost:4173/`.
 
 | URL (after `/experience/`) | Description |
 |---|---|
-| *(none)* or `?venue=hostel-floor` | **Hostel floor**, the default, multi-room: lift lobby, passage, the hostel room (stitched in behind the passage door with `stitch-scans.mjs`), stairs and north wing. 18 places including both lifts, both beds, the stairs. Gaps filled by `fill-holes.mjs` |
-| `?venue=house` | **House**: a bedroom, a passage and a living and dining hall, five scans stitched into one walkable home (`stitch-scans.mjs`: the same space scanned twice merged with `--fill-gaps`, the pieces snapped together with `--refine`, the closed bedroom door opened with `--cut`). 21 places; walk from the entrance door to the bed. In the venue menu |
+| *(none)* or `?venue=house` | **House**, the default: a bedroom, a passage and a living and dining hall, five scans stitched into one walkable home (`stitch-scans.mjs`: the same space scanned twice merged with `--fill-gaps`, the pieces snapped together with `--refine`, the closed bedroom door opened with `--cut`). 21 places; walk from the entrance door to the bed. In the venue menu |
 | `?venue=house-room` | **House room**: one bedroom in fine detail (262k triangles and an 8K texture on desktop, 110k and 4K on phones), two scans of it merged with `stitch-scans.mjs --fill-gaps`, 10 places (bed, wardrobes, study desk, doors…). Also in the venue menu: click the venue's name in the top bar |
 | `?venue=hostel` | **Hostel room** on its own: the Round 1 scan, 5 places tagged |
 | `?venue=classroom` | Classroom: a second Scaniverse scan, 9.6 m × 9.2 m, 7 places (entrance, smart board, seating blocks…) |
@@ -552,13 +550,11 @@ The project is being developed in three stages.
 - [x] Route preview, jump-there and auto-walk camera transitions
 - [x] Tagging editor (`?edit=1`) and scan repairs for routing (`walkableFloor`, `cleanup`)
 - [x] Tests for pathfinding on the demo flat and real scans; CI on every push
-- [x] Multi-room venue: the hostel floor (lift lobby, passage, room, stairs, north wing), two scans stitched
-      with `stitch-scans.mjs`, 18 places, now the default
 - [x] Scan repair: `fill-holes.mjs` (fragments, holes, colour-matched backdrop with a solid floor), invisible
       railings (`barriers`)
 - [x] House room: one room in fine detail from two merged scans, 10 places
 - [x] House: bedroom, passage and hall from five scans, stitched through a doorway that was closed in one
-      scan, 21 places
+      scan, 21 places (now the default)
 - [x] Venue menu in the top bar; labels hidden behind walls
 
 ### Round 03 — Augmented Reality

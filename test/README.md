@@ -19,18 +19,16 @@ their own pipeline on them.
 | --- | --- | --- | --- | --- |
 | Hostel room | [`capture/hostel/`](capture/hostel) | `scan.glb`, `points.ply` | 196,646 | steps below |
 | Classroom | [`capture/classroom/`](capture/classroom) | `scan.glb`, `points.ply`, `splat.ply` (the same room as a Gaussian splat, 343,010 splats, 85 MB) | 144,171 | one command below |
-| Hostel floor | [`capture/hostel-floor/`](capture/hostel-floor) | `floor.glb`, `floor-points.ply`, plus the hostel room above | 208,828 | `bash test/capture/hostel-floor/build.sh` |
 | House | [`capture/house/`](capture/house) | `bedroom-a`, `bedroom-b` (the same bedroom twice), `hall-a`, `hall-b` (the same hall twice), `passage`: each a `.glb` and a `-points.ply` | 213k to 407k each; passage 77k | `bash test/capture/house/build.sh` |
 | House room | the two bedroom scans in `capture/house/` | | | `bash test/capture/house/build.sh house-room` |
 
 The build scripts write to `public/venues/<venue>-test/` (never committed or deployed) and keep their
 intermediate files in `captures/build/`. Each one is the exact list of pipeline commands, with a comment
 on every cut and every setting, so it doubles as a worked example of a multi-scan venue. Rebuilding the
-hostel floor reproduces the live model's size to the byte; the house comes out within 0.05% (the alignment
+house comes out within 0.05% of the live model's size (the alignment
 step samples the scans at random, so no two runs are bit-identical).
 
 ```bash
-bash test/capture/hostel-floor/build.sh     # about 30 s  -> ?venue=hostel-floor-test
 bash test/capture/house/build.sh            # about 4 min -> ?venue=house-test
 bash test/capture/house/build.sh house-room # about 1 min -> ?venue=house-room-test
 ```

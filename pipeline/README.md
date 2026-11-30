@@ -82,14 +82,14 @@ placement to search around: `--hint x,z,headingDeg` (in the first scan's coordin
 
 Scans that don't overlap at all, like a room scanned from inside its closed door, are placed by hand: a point
 in the second scan (its door) goes to a point in the first (the matching door, one wall thickness away),
-turned by a heading. The hostel room was added to the hostel floor this way:
+turned by a heading:
 
 ```bash
 node pipeline/stitch-scans.mjs floor.glb public/venues/hostel/hostel.glb floor-and-room.glb --anchor -0.82,-1.394 --at 2.05,-2.35 --yaw 137
 ```
 
 Then open the doorway for walking with a small `cleanup` zone over both door leaves and a floor patch across
-the threshold (see the hostel floor's `venue.json`). Every output has its transforms baked into the
+the threshold in `venue.json`. Every output has its transforms baked into the
 vertices and its floor at y = 0.
 
 **The same room scanned twice** fills each scan's blind spots from the other. Put the better scan first
@@ -231,7 +231,7 @@ into pieces: a shiny floor scanned as a hump, or a strip of floor the phone neve
   stretched triangles across an aisle, a bag left on the floor). Use it with a floor patch when the
   artifact *was* the floor.
 - `barriers`: invisible railings, `{ "from": [x, z], "to": [x, z], "height": 1.1 }`, e.g. across the top of
-  stairs that lead down to a floor that wasn't scanned. The hostel floor has one at its stairwell.
+  stairs that lead down to a floor that wasn't scanned.
 
 The classroom venue uses both. `npm test` then proves every tagged place is reachable from the start point
 (`src/nav/scans.test.ts`); add your venue's id to the list there.
