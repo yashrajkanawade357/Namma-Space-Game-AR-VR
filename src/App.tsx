@@ -7,7 +7,7 @@ import type { VenueConfig } from "./venue/types";
 import { SCAN_SKY, VenueScene } from "./scene/VenueScene";
 import type { FloorSlice } from "./scene/collider";
 import { Minimap } from "./ui/Minimap";
-import { ErrorScreen, Fps, HelpOverlay, Joystick, LoadingScreen, SettingsPanel, TagPlacesButton, TopBar, WalkHint } from "./ui/Hud";
+import { ErrorScreen, Fps, FullscreenPrompt, HelpOverlay, Joystick, LoadingScreen, SettingsPanel, TagPlacesButton, TopBar, WalkHint } from "./ui/Hud";
 import { NavPanel, NavShortcuts, PoiCard, SearchButton, SearchPalette } from "./ui/NavUi";
 import { PoiEditorPanel } from "./ui/PoiEditorPanel";
 import { useDeepLink } from "./nav/useDeepLink";
@@ -100,6 +100,7 @@ export default function App() {
         </div>
       )}
 
+      {venue && <FullscreenPrompt />}
       {venue && <HelpOverlay canvas={canvas} venue={venue} />}
       {venue && <SearchPalette />}
       {venue && <NavShortcuts />}

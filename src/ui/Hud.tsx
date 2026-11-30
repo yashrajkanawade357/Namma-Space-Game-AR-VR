@@ -13,6 +13,16 @@ export function TopBar({ venue, isDemo }: { venue: VenueConfig; isDemo: boolean 
   const set = useApp((s) => s.set);
   const settingsOpen = useApp((s) => s.settingsOpen);
   const view = useApp((s) => s.view);
+  const [isFs, setIsFs] = useState(() => !!document.fullscreenElement);
+  useEffect(() => {
+    const onFs = () => setIsFs(!!document.fullscreenElement);
+    document.addEventListener("fullscreenchange", onFs);
+    return () => document.removeEventListener("fullscreenchange", onFs);
+  }, []);
+  const toggleFs = () => {
+    if (document.fullscreenElement) void document.exitFullscreen?.().catch(() => undefined);
+    else void document.documentElement.requestFullscreen?.().catch(() => undefined);
+  };
   return (
     <header className="panel pointer-events-auto flex items-center gap-3 px-3 py-2">
       <a href="/" className="chip !border-[var(--line)] !bg-transparent !text-[var(--fg)]" aria-label="Return to the Doorway home page" title="Return to the Doorway home page">
@@ -28,6 +38,9 @@ export function TopBar({ venue, isDemo }: { venue: VenueConfig; isDemo: boolean 
         <IconButton label={view === "overview" ? "Back to walking (V)" : "Overview (V)"} pressed={view === "overview"} onClick={toggleOverview}>
           <path d="M12 3 3 8l9 5 9-5-9-5Z" />
           <path d="m3 13 9 5 9-5" />
+        </IconButton>
+        <IconButton label={isFs ? "Exit full screen" : "Full screen"} pressed={isFs} onClick={toggleFs}>
+          <path d="M8 3H5a2 2 0 0 0-2 2v3M21 8V5a2 2 0 0 0-2-2h-3M3 16v3a2 2 0 0 0 2 2h3M16 21h3a2 2 0 0 0 2-2v-3" />
         </IconButton>
         <IconButton label="Controls" onClick={() => set({ helpOpen: true })}>
           <path d="M9.1 9a3 3 0 0 1 5.8 1c0 2-3 2-3 4M12 17h.01" />
@@ -247,6 +260,90 @@ export function HelpOverlay({ canvas, venue }: { canvas: HTMLCanvasElement | nul
           Start walking
         </button>
         {venue.credits?.length ? <p className="mt-3 text-[11px] text-[var(--muted)]">Credits: {venue.credits.join(", ")}</p> : null}
+      </div>
+    </div>
+  );
+}
+
+export function FullscreenPrompt() {
+  const loading = useApp((s) => s.loading);
+  const error = useApp((s) => s.error);
+  const [open, setOpen] = useState(() => {
+    try {
+      return !document.fullscreenElement && sessionStorage.getItem("doorway:exp-fs-asked") !== "1";
+    } catch {
+      return !document.fullscreenElement;
+    }
+  });
+
+  const dismiss = (goFs: boolean) => {
+    try {
+      sessionStorage.setItem("doorway:exp-fs-asked", "1");
+    } catch {
+      /* ignore private storage errors */
+    }
+    if (goFs) void document.documentElement.requestFullscreen?.().catch(() => undefined);
+    setOpen(false);
+  };
+
+  useEffect(() => {
+    if (!open || loading || error) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") dismiss(false);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [open, loading, error]);
+
+  if (!open || loading || error) return null;
+
+  return (
+    <div
+      className="pointer-events-auto fixed inset-0 z-35 grid place-items-center bg-[#080a0d]/70 p-5 backdrop-blur-md"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="exp-fs-title"
+      onClick={() => dismiss(false)}
+    >
+      <div
+        className="w-full max-w-[460px] rounded-[22px] border border-white/15 bg-gradient-to-br from-[#16191e]/95 to-[#0d0f12]/97 p-7 text-left shadow-[0_32px_90px_rgba(0,0,0,0.75)]"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="display mb-4 inline-block bg-gradient-to-r from-[#4fc49c] to-[#8fd3ff] bg-clip-text text-[22px] text-transparent">
+          DW
+        </div>
+        <p className="eyebrow mb-2.5 text-[11px] tracking-[0.16em]">A small request · Doorway 3D</p>
+        <h2 id="exp-fs-title" className="display mb-3.5 text-[30px] leading-[1.03] tracking-tight text-white sm:text-[34px]">
+          COULD WE BORROW YOUR{" "}
+          <span className="bg-gradient-to-r from-[#4fc49c] to-[#8fd3ff] bg-clip-text text-transparent">
+            WHOLE SCREEN?
+          </span>
+        </h2>
+        <p className="mb-6 text-[14px] leading-relaxed text-white/75">
+          The 3D room walkthrough and floor map explore much better without browser tabs and toolbars elbowing in. Press{" "}
+          <kbd className="kbd">Esc</kbd> whenever you want your window back.
+        </p>
+        <div className="mb-4 flex flex-wrap gap-2.5">
+          <button
+            type="button"
+            className="inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-[#4fc49c] to-[#8fd3ff] px-5 py-2.5 text-[13px] font-semibold text-[#08100d] shadow-lg transition hover:brightness-110"
+            onClick={() => dismiss(true)}
+            autoFocus
+          >
+            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="M8 3H5a2 2 0 0 0-2 2v3M21 8V5a2 2 0 0 0-2-2h-3M3 16v3a2 2 0 0 0 2 2h3M16 21h3a2 2 0 0 0 2-2v-3" />
+            </svg>
+            Sure, take it
+          </button>
+          <button
+            type="button"
+            className="inline-flex items-center rounded-full border border-white/15 bg-white/5 px-4 py-2.5 text-[13px] font-medium text-white/90 transition hover:border-white/35 hover:bg-white/10"
+            onClick={() => dismiss(false)}
+          >
+            I&apos;ll stay in the window
+          </button>
+        </div>
+        <p className="mono text-[11px] text-white/50">Either way, enjoy walking the twin ◈</p>
       </div>
     </div>
   );

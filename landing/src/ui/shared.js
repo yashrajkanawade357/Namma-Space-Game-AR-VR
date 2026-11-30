@@ -47,12 +47,17 @@
 
   const Button = ({ cls = '', url, children, ...p }) =>
     h(
-      M.button,
+      url ? M.a : M.button,
       {
         className: `gb ${cls}`,
-        whileHover: { scale: 1.03 },
+        href: url,
+        type: url ? undefined : 'button',
+        whileHover: { scale: 1.02 },
         whileTap: { scale: 0.97 },
-        onClick: p.onClick || (url ? () => window.NS.enter(url) : undefined),
+        onClick: p.onClick || (url ? (event) => {
+          if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return;
+          if (typeof window.NS.enter === 'function') { event.preventDefault(); window.NS.enter(url); }
+        } : undefined),
         ...p,
       },
       children,
