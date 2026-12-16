@@ -59,7 +59,7 @@ function floorArea(positions: Float32Array, indices: Uint32Array) {
   return area;
 }
 
-for (const id of ["hostel", "classroom", "friend-living-room"]) {
+for (const id of ["hostel", "classroom", "friend-living-room", "outer-area"]) {
   describe.runIf(existsSync(`public/venues/${id}/venue.json`))(`navmesh on the ${id} scan`, () => {
     it("builds a walkable floor, and every tagged place can be reached from the entrance", async () => {
       const { venue, collider } = await venueCollider(id);
@@ -69,6 +69,7 @@ for (const id of ["hostel", "classroom", "friend-living-room"]) {
       const tris = collider.geometry.attributes.position.count / 3;
       console.log(`${id}: ${tris.toLocaleString()} triangles -> ${area.toFixed(1)} m² walkable floor in ${world.buildMs.toFixed(0)} ms`);
       expect(area).toBeGreaterThan(1.5); // the hostel room is mostly beds and desks
+      if (process.env.NAV_DUMP && id === process.env.NAV_DUMP_ID) (await import("node:fs")).writeFileSync(process.env.NAV_DUMP, JSON.stringify({ positions: Array.from(positions), indices: Array.from(indices) }));
 
       const [x, , z] = venue.spawn.position;
       const spawn = { x, y: 0, z };

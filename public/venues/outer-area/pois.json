@@ -1,0 +1,478 @@
+{
+  "version": 1,
+  "pois": [
+    {
+      "id": "lobby",
+      "name": "Lobby",
+      "category": "room",
+      "aliases": [
+        "foyer",
+        "reception area",
+        "hall",
+        "third floor lobby"
+      ],
+      "description": "Open hall between the stairs, the lifts and the glass wall",
+      "position": [
+        -1.0,
+        0,
+        -0.8
+      ],
+      "zone": [
+        [
+          -9.98,
+          2.57
+        ],
+        [
+          -5.6,
+          -4.72
+        ],
+        [
+          -1.97,
+          -2.42
+        ],
+        [
+          -0.6,
+          -2.6
+        ],
+        [
+          0.2,
+          -0.4
+        ],
+        [
+          4.2,
+          0.4
+        ],
+        [
+          2.6,
+          5.6
+        ],
+        [
+          0.0,
+          8.3
+        ]
+      ]
+    },
+    {
+      "id": "corridor",
+      "name": "Long corridor",
+      "category": "room",
+      "aliases": [
+        "corridor",
+        "passage",
+        "hallway"
+      ],
+      "description": "Runs from beside the west stairs to the end window",
+      "position": [
+        -4.37,
+        0,
+        -5.1
+      ],
+      "zone": [
+        [
+          1.07,
+          -12.33
+        ],
+        [
+          -8.05,
+          2.71
+        ],
+        [
+          -9.6,
+          1.79
+        ],
+        [
+          -0.46,
+          -13.27
+        ]
+      ]
+    },
+    {
+      "id": "reception-desk",
+      "name": "Reception desk",
+      "category": "desk",
+      "aliases": [
+        "reception",
+        "front desk",
+        "help desk",
+        "counter",
+        "enquiry"
+      ],
+      "description": "Blue curved counter with a granite top",
+      "position": [
+        0.3,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "id": "side-counter",
+      "name": "Side counter",
+      "category": "desk",
+      "aliases": [
+        "counter",
+        "blue counter",
+        "registration"
+      ],
+      "description": "Blue curved counter between the two staircases",
+      "position": [
+        1.6,
+        1.0,
+        -1.3
+      ]
+    },
+    {
+      "id": "stairs-west",
+      "name": "West stairs",
+      "category": "facility",
+      "aliases": [
+        "stairs",
+        "steps",
+        "staircase",
+        "auditorium door",
+        "auditorium entrance"
+      ],
+      "description": "Granite steps up to the west auditorium door",
+      "position": [
+        -1.58,
+        0.5,
+        -3.43
+      ]
+    },
+    {
+      "id": "stairs-east",
+      "name": "East stairs",
+      "category": "facility",
+      "aliases": [
+        "stairs",
+        "steps",
+        "staircase",
+        "auditorium door",
+        "auditorium entrance"
+      ],
+      "description": "Granite steps up to the east auditorium door, beside the glass wall",
+      "position": [
+        4.5,
+        0.5,
+        -0.53
+      ]
+    },
+    {
+      "id": "glass-wall",
+      "name": "Glass wall",
+      "category": "info",
+      "aliases": [
+        "window",
+        "windows",
+        "view",
+        "glass",
+        "railing"
+      ],
+      "description": "Full-height glass and railing on the east side of the lobby",
+      "position": [
+        3.7,
+        1.3,
+        3.0
+      ]
+    },
+    {
+      "id": "lifts",
+      "name": "Lifts",
+      "category": "facility",
+      "aliases": [
+        "lift",
+        "elevator",
+        "elevators"
+      ],
+      "description": "Two lifts on the far wall of the lobby",
+      "position": [
+        -6.75,
+        1.2,
+        6.47
+      ]
+    },
+    {
+      "id": "staircase-door",
+      "name": "Fire exit staircase",
+      "category": "exit",
+      "aliases": [
+        "exit",
+        "emergency exit",
+        "fire exit",
+        "push bar",
+        "staircase",
+        "way out"
+      ],
+      "description": "White push-bar door marked Staircase, beside the lifts",
+      "position": [
+        -4.35,
+        1.1,
+        6.22
+      ]
+    },
+    {
+      "id": "hose-cabinet",
+      "name": "Fire hose cabinet",
+      "category": "item",
+      "aliases": [
+        "hose",
+        "fire hose",
+        "hose reel",
+        "fire cabinet"
+      ],
+      "description": "Red cabinets on the far wall of the lobby",
+      "position": [
+        -2.76,
+        1.3,
+        6.72
+      ]
+    },
+    {
+      "id": "waste-bins",
+      "name": "Recycling bins",
+      "category": "item",
+      "aliases": [
+        "dustbin",
+        "bin",
+        "trash",
+        "garbage",
+        "waste",
+        "dry waste",
+        "wet waste"
+      ],
+      "description": "Dry and wet waste bins under the emergency exit sign",
+      "position": [
+        -8.52,
+        0.6,
+        0.44
+      ]
+    },
+    {
+      "id": "gents-washroom",
+      "name": "Gents washroom",
+      "category": "facility",
+      "aliases": [
+        "toilet",
+        "washroom",
+        "restroom",
+        "bathroom",
+        "men",
+        "loo",
+        "wc"
+      ],
+      "description": "Wooden door with the Gents sign, in the short corridor past the bins",
+      "position": [
+        -11.74,
+        1.2,
+        1.82
+      ]
+    },
+    {
+      "id": "corridor-extinguisher",
+      "name": "Fire extinguisher",
+      "category": "item",
+      "aliases": [
+        "extinguisher",
+        "fire",
+        "safety"
+      ],
+      "description": "Wall-mounted, part-way down the long corridor",
+      "position": [
+        -6.0,
+        1.2,
+        -4.14
+      ]
+    },
+    {
+      "id": "corridor-fire-exit",
+      "name": "Corridor fire exit",
+      "category": "exit",
+      "aliases": [
+        "exit",
+        "emergency exit",
+        "push bar"
+      ],
+      "description": "Push-bar door near the end of the long corridor",
+      "position": [
+        -1.7,
+        1.1,
+        -11.34
+      ]
+    },
+    {
+      "id": "corridor-window",
+      "name": "Corridor end window",
+      "category": "info",
+      "aliases": [
+        "window",
+        "end window",
+        "hose cabinet"
+      ],
+      "description": "Grilled window at the far end of the long corridor, with a hose cabinet beside it",
+      "position": [
+        0.36,
+        1.4,
+        -12.66
+      ]
+    },
+    {
+      "id": "side-passage",
+      "name": "Side passage",
+      "category": "info",
+      "aliases": [
+        "side door",
+        "recess",
+        "passage"
+      ],
+      "description": "Short passage off the long corridor, ending at a wooden door",
+      "position": [
+        -3.81,
+        0,
+        -11.3
+      ]
+    },
+    {
+      "id": "toilet-corridor",
+      "name": "Toilet corridor",
+      "category": "room",
+      "aliases": [
+        "washrooms",
+        "toilets",
+        "restrooms",
+        "service corridor"
+      ],
+      "description": "Short corridor past the recycling bins, with the washrooms and service shafts",
+      "position": [
+        -13.05,
+        0,
+        -0.61
+      ],
+      "zone": [
+        [
+          -9.79,
+          2.69
+        ],
+        [
+          -17.46,
+          -1.92
+        ],
+        [
+          -16.41,
+          -3.67
+        ],
+        [
+          -12.68,
+          -2.2
+        ],
+        [
+          -8.4,
+          0.38
+        ]
+      ]
+    },
+    {
+      "id": "accessible-washroom",
+      "name": "Accessible washroom",
+      "category": "facility",
+      "aliases": [
+        "accessible toilet",
+        "wheelchair toilet",
+        "disabled toilet",
+        "handicap washroom"
+      ],
+      "description": "Wheelchair-accessible toilet, between the Gents and the Ladies in the toilet corridor",
+      "position": [
+        -13.32,
+        1.2,
+        0.22
+      ]
+    },
+    {
+      "id": "ladies-washroom",
+      "name": "Ladies washroom",
+      "category": "facility",
+      "aliases": [
+        "toilet",
+        "washroom",
+        "restroom",
+        "bathroom",
+        "women",
+        "ladies",
+        "loo",
+        "wc"
+      ],
+      "description": "Wooden door with the Ladies sign, next to the Gents",
+      "position": [
+        -14.35,
+        1.2,
+        -0.4
+      ]
+    },
+    {
+      "id": "network-racks",
+      "name": "Network racks",
+      "category": "item",
+      "aliases": [
+        "server",
+        "network",
+        "switch",
+        "racks",
+        "it cabinet"
+      ],
+      "description": "Two wall-mounted network cabinets",
+      "position": [
+        -12.15,
+        1.9,
+        -1.53
+      ]
+    },
+    {
+      "id": "electrical-shaft",
+      "name": "Electrical shaft",
+      "category": "facility",
+      "aliases": [
+        "electrical",
+        "shaft",
+        "electrical room",
+        "lv shaft",
+        "power"
+      ],
+      "description": "White shaft doors near the end of the toilet corridor",
+      "position": [
+        -13.66,
+        1.2,
+        -1.68
+      ]
+    },
+    {
+      "id": "electrical-panel",
+      "name": "Electrical panel",
+      "category": "item",
+      "aliases": [
+        "panel",
+        "control panel",
+        "switchboard"
+      ],
+      "description": "Grey control panel with indicator lights",
+      "position": [
+        -16.05,
+        1.6,
+        -1.36
+      ]
+    },
+    {
+      "id": "toilet-corridor-window",
+      "name": "Toilet corridor window",
+      "category": "info",
+      "aliases": [
+        "window",
+        "grille window"
+      ],
+      "description": "Grilled window at the end of the toilet corridor, beside the L.V. shaft sign",
+      "position": [
+        -16.73,
+        1.3,
+        -2.65
+      ]
+    }
+  ]
+}

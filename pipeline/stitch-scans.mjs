@@ -5,6 +5,7 @@
 //   node pipeline/stitch-scans.mjs <base.glb> <add.glb> <out.glb> --anchor ax,az --at x,z --yaw deg
 //   node pipeline/stitch-scans.mjs <best.glb> <second.glb> <out.glb> --fill-gaps 0.1   (same room scanned twice)
 // Extras: --refine snaps a placement (found or given) onto the surfaces both scans share;
+//         --floor-base y / --floor-add y set a scan's floor height by hand (scans with stairs);
 //         --cut x0,z0,x1,z1,y0,y1 removes that box from the base scan first (a door that was closed
 //         in the base scan and open in the added one; several boxes separated by ";").
 //
@@ -176,8 +177,10 @@ const base = await io.read(baseFile);
 const add = await io.read(addFile);
 let TB = triangles(base);
 const TA = triangles(add);
-const floorB = floorHeight(TB);
-const floorA = floorHeight(TA);
+// --floor-base / --floor-add give a floor height by hand, for scans with two levels (stairs) where the
+// biggest flat surface is not the floor the scans share.
+const floorB = opt("floor-base") !== undefined ? Number(opt("floor-base")) : floorHeight(TB);
+const floorA = opt("floor-add") !== undefined ? Number(opt("floor-add")) : floorHeight(TA);
 console.log(`Base  ${baseFile}: ${(TB.length / 9).toLocaleString()} triangles, floor at y = ${floorB.toFixed(2)}`);
 console.log(`Add   ${addFile}: ${(TA.length / 9).toLocaleString()} triangles, floor at y = ${floorA.toFixed(2)}`);
 
