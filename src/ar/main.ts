@@ -32,7 +32,12 @@ import "./ar.css";
 
 type Mode = "xr" | "sensors" | "preview";
 const params = new URLSearchParams(window.location.search);
-const EYE = 1.35; // a tablet held at chest height
+/**
+ * How high the device is held above the floor, metres. Without real tracking the floor is wherever this says it is: too low
+ * a figure and the route floats above the real floor, away from the visitor's feet; too high and it sinks under it. A tablet
+ * held up to look through is near eye level. The visitor can trim it (the line up and down buttons); the trim is remembered.
+ */
+let eye = THREE.MathUtils.clamp(Number(localStorage.getItem("doorway:ar-eye")) || 1.5, 0.9, 1.9);
 const STEP = 0.62; // metres per counted step
 const ROUTE = "#35d39a";
 const LONG_SIDE_FOV = Number(params.get("fov")) || 62;
@@ -73,6 +78,10 @@ root.innerHTML = `
             <button type="button" class="chip" id="ar-left" title="Turn the overlay left">⟲</button>
             <button type="button" class="chip" id="ar-right" title="Turn the overlay right">⟳</button>
             <button type="button" class="chip" id="ar-step" title="Move one step forward">Step</button>
+          </div>
+          <div class="ar-row" id="ar-height">
+            <button type="button" class="chip" id="ar-lower" title="Bring the line down towards your feet">Line ▼</button>
+            <button type="button" class="chip" id="ar-raise" title="Lift the line if it sinks into the floor">Line ▲</button>
           </div>
           <label class="chip ar-here">I am at<select id="ar-here"></select></label>
           <button type="button" class="chip" id="ar-end">New route</button>
@@ -151,11 +160,11 @@ ribbon.frustumCulled = false;
 ribbon.renderOrder = 2;
 world.add(ribbon);
 
-/** A flat strip along the route's corners, 0.34 m wide, with the chevrons running towards the goal. */
+/** A flat strip along the route's corners, half a metre wide, with the chevrons running towards the goal. It starts under the visitor. */
 function layRibbon(points: Point[]) {
   const P: number[] = [];
   const UV: number[] = [];
-  const half = 0.17;
+  const half = 0.25;
   let run = 0;
   for (let i = 0; i + 1 < points.length; i++) {
     const a = points[i], b = points[i + 1];
@@ -163,7 +172,7 @@ function layRibbon(points: Point[]) {
     if (len < 1e-3) continue;
     const nx = (-(b.z - a.z) / len) * half, nz = ((b.x - a.x) / len) * half;
     const ya = a.y + 0.03, yb = b.y + 0.03;
-    const v0 = run / 0.6, v1 = (run + len) / 0.6;
+    const v0 = run / 0.75, v1 = (run + len) / 0.75;
     P.push(a.x - nx, ya, a.z - nz, a.x + nx, ya, a.z + nz, b.x + nx, yb, b.z + nz, a.x - nx, ya, a.z - nz, b.x + nx, yb, b.z + nz, b.x - nx, yb, b.z - nz);
     UV.push(0, v0, 1, v0, 1, v1, 0, v0, 1, v1, 0, v1);
     run += len;
@@ -206,6 +215,12 @@ const pinRing = new THREE.Mesh(new THREE.RingGeometry(0.34, 0.46, 40), new THREE
 pinRing.rotation.x = -Math.PI / 2;
 pinRing.renderOrder = 3;
 pin.add(pinCone, pinRing);
+/** Where the visitor stands: a ring on the floor at their feet, which the route runs out from. */
+const feet = new THREE.Mesh(new THREE.RingGeometry(0.2, 0.3, 40), new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.DoubleSide, depthTest: false, transparent: true, opacity: 0.9 }));
+feet.rotation.x = -Math.PI / 2;
+feet.renderOrder = 3;
+feet.visible = false;
+world.add(feet);
 pin.visible = false;
 world.add(pin);
 const names = new THREE.Group();
@@ -429,6 +444,8 @@ function aligned() {
   $("ar-hud").hidden = false;
   $("ar-bottom").hidden = false;
   $("ar-step").hidden = mode === "xr";
+  $("ar-height").hidden = mode === "xr"; // real AR finds the floor itself
+  feet.visible = true;
   pin.position.set(goal.x, goal.y, goal.z);
   pin.visible = true;
   const tall = label(to.name, "#12805c", 0.055);
@@ -549,10 +566,11 @@ function frame(now: number) {
       previewYaw += ((keys.has("KeyA") || keys.has("ArrowLeft") ? 1 : 0) - (keys.has("KeyD") || keys.has("ArrowRight") ? 1 : 0)) * 1.6 * dt;
       camera.quaternion.copy(deviceQ);
     } else camera.quaternion.setFromAxisAngle(Y, yawOffset).multiply(deviceQ);
-    camera.position.set(pos.x, EYE, pos.y);
+    camera.position.set(pos.x, eye, pos.y);
   }
   if (guiding) {
     guide(now);
+    feet.position.set(pos.x, 0.04, pos.y);
     ribbonMap.offset.y -= dt * 0.9;
     pinCone.position.y = 1.15 + Math.sin(now / 300) * 0.06;
     drawMap();
@@ -567,6 +585,13 @@ $("ar-aligned").addEventListener("click", aligned);
 $("ar-left").addEventListener("click", () => turnOverlay(THREE.MathUtils.degToRad(4)));
 $("ar-right").addEventListener("click", () => turnOverlay(THREE.MathUtils.degToRad(-4)));
 $("ar-step").addEventListener("click", () => stepForward(STEP));
+// Holding the device higher than assumed makes the drawn floor sit above the real one: raising the figure brings the line down.
+const trimEye = (by: number) => {
+  eye = THREE.MathUtils.clamp(eye + by, 0.9, 1.9);
+  localStorage.setItem("doorway:ar-eye", eye.toFixed(2));
+};
+$("ar-lower").addEventListener("click", () => trimEye(0.08));
+$("ar-raise").addEventListener("click", () => trimEye(-0.08));
 $("ar-end").addEventListener("click", () => window.location.reload());
 $<HTMLSelectElement>("ar-here").addEventListener("change", (e) => {
   const p = pois.find((x) => x.id === (e.target as HTMLSelectElement).value);
