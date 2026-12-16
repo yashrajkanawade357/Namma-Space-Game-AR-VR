@@ -43,6 +43,8 @@ interface AppState {
   error: string | null;
   /** True while the mouse is captured on desktop or the walkthrough is active on touch. */
   walking: boolean;
+  /** True once the browser has refused to capture the mouse (an embedded browser, a frame without the permission): looking is then by dragging, or Q and E. */
+  mouseLockRefused: boolean;
   helpOpen: boolean;
   settingsOpen: boolean;
   speed: number;
@@ -76,6 +78,7 @@ export const useApp = create<AppState>((set) => ({
   view: "intro",
   error: null,
   walking: false,
+  mouseLockRefused: false,
   helpOpen: true,
   settingsOpen: false,
   speed: 1.6,
