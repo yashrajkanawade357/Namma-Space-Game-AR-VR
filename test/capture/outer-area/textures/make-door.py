@@ -9,6 +9,8 @@
 # less blue than the white) and applied to the scanned white wall's tone, with a falloff into the ceiling and floor corners.
 import numpy as np
 from PIL import Image
+import os, sys; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))     # plaster.py is beside this script
+from plaster import surface, warmth, scuffs
 
 frame = np.asarray(Image.open("video-stairs-door-frame.jpg").convert("RGB"))
 lower = frame[0:742, 214:1026]                                  # frame edge to frame edge, down to the threshold
@@ -26,9 +28,9 @@ Image.fromarray(door).resize((512, 690), Image.LANCZOS).save("video-stairs-door.
 W, H, HEIGHT = 512, 1024, 3.5
 white = np.median(np.asarray(Image.open("scan-wall.jpg").convert("RGB"), dtype=np.float32).reshape(-1, 3), axis=0)
 cream = white * np.array([1.03, 0.99, 0.87], dtype=np.float32)
-rng = np.random.default_rng(5); grain = rng.normal(0, 1.0, (H, W)).astype(np.float32)
 y = (1 - (np.arange(H, dtype=np.float32) + 0.5) / H)[:, None] * HEIGHT
-shade = 1.0 - 0.10 * np.exp(-((HEIGHT - y) / 0.4) ** 2) - 0.06 * np.exp(-(y / 0.5) ** 2)
-out = cream[None, None, :] * shade[:, :, None] * np.ones((1, W, 1), dtype=np.float32) + grain[:, :, None]
+# lit from the lobby side: brightest across the middle, darker above 2.6 m and into the corners; painted plaster, as plaster.py
+shade = (1.0 - 0.16 * np.clip((y - 2.55) / 0.5, 0, 1) - 0.07 * np.exp(-(y / 0.3) ** 2)) * (0.93 + 0.07 * np.clip(y / 1.4, 0, 1))
+out = cream[None, None, :] * (shade * surface(H, W, W / 2.0, 5) * scuffs(H, W, W / 2.0, 6, y))[:, :, None] * warmth(H, W, W / 2.0, 7)
 Image.fromarray(np.clip(out, 0, 255).astype(np.uint8)).save("wall-cream.jpg", quality=90)
 print("door", door.shape, "cream", cream.round())

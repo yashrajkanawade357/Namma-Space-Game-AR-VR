@@ -6,7 +6,7 @@ import type { VenueConfig } from "../venue/types";
 
 function requestWalk(canvas: HTMLCanvasElement | null) {
   useApp.setState({ helpOpen: false });
-  if (!isTouchDevice()) canvas?.requestPointerLock?.()?.catch?.(() => undefined);
+  if (!isTouchDevice()) canvas?.requestPointerLock?.()?.catch?.(() => useApp.setState({ mouseLockRefused: true }));
 }
 
 export function TopBar({ venue, isDemo }: { venue: VenueConfig; isDemo: boolean }) {
@@ -231,6 +231,7 @@ export function HelpOverlay({ canvas, venue }: { canvas: HTMLCanvasElement | nul
     : [
         ["W A S D", "Walk"],
         ["Mouse", "Look around"],
+        ["Q E", "Turn left and right"],
         ["Shift", "Walk faster"],
         ["Ctrl K", "Search for a place"],
         ["Click", "Aim at a room or object to see its name"],
@@ -389,6 +390,7 @@ export function ErrorScreen() {
 
 export function WalkHint() {
   const walking = useApp((s) => s.walking);
+  const mouseLockRefused = useApp((s) => s.mouseLockRefused);
   const helpOpen = useApp((s) => s.helpOpen);
   const view = useApp((s) => s.view);
   const loading = useApp((s) => s.loading);
@@ -397,6 +399,8 @@ export function WalkHint() {
   if (view === "intro") return <div className="chip pointer-events-none">{touch ? "Tap" : "Click or press any key"} to skip</div>;
   if (view === "overview") return <div className="chip pointer-events-none">{touch ? "Drag to turn, pinch to zoom" : "Drag to turn, scroll to zoom · V to walk again"}</div>;
   if (walking || helpOpen || touch) return null;
+  // Some browsers (embedded ones, frames without the permission) will not capture the mouse: say what works there instead.
+  if (mouseLockRefused) return <div className="chip pointer-events-none">Drag to look around · Q and E to turn</div>;
   return <div className="chip pointer-events-none">Click the view to look around</div>;
 }
 

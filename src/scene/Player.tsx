@@ -14,6 +14,8 @@ const GRAVITY = -20;
 const SUBSTEPS = 5;
 const LOOK_SPEED = 0.0022;
 const TOUCH_LOOK_SPEED = 0.005;
+/** Q and E turn the view, in radians per second: the way to look around where the mouse cannot be captured. */
+const KEY_TURN_SPEED = 1.9;
 const RUN_MULTIPLIER = 1.8;
 /** How quickly walking speed eases towards the input (per second); lower feels heavier. */
 const ACCELERATION = 9;
@@ -110,7 +112,13 @@ export function Player({ venue, collider }: { venue: VenueConfig; collider: THRE
       const { helpOpen, view } = useApp.getState();
       if (helpOpen || view !== "walk") return;
       if (e.pointerType === "mouse" && document.pointerLockElement !== el) {
-        el.requestPointerLock?.()?.catch?.(() => undefined);
+        el.requestPointerLock?.()?.catch?.(() => useApp.setState({ mouseLockRefused: true }));
+        // Until (or unless) the lock is granted this is a drag: keep it going when the cursor leaves the view.
+        try {
+          el.setPointerCapture(e.pointerId);
+        } catch {
+          /* the pointer is already gone */
+        }
       }
       dragId = e.pointerId;
       lastX = e.clientX;
@@ -125,13 +133,18 @@ export function Player({ venue, collider }: { venue: VenueConfig; collider: THRE
     const onPointerUp = (e: PointerEvent) => {
       if (e.pointerId === dragId) dragId = null;
     };
-    const onLockChange = () => useApp.setState({ walking: document.pointerLockElement === el });
+    const onLockChange = () => {
+      const locked = document.pointerLockElement === el;
+      useApp.setState(locked ? { walking: true, mouseLockRefused: false } : { walking: false });
+    };
+    const onLockError = () => useApp.setState({ mouseLockRefused: true });
 
     window.addEventListener("keydown", down);
     window.addEventListener("keyup", up);
     window.addEventListener("blur", blur);
     document.addEventListener("mousemove", onMouseMove);
     document.addEventListener("pointerlockchange", onLockChange);
+    document.addEventListener("pointerlockerror", onLockError);
     el.addEventListener("pointerdown", onPointerDown);
     window.addEventListener("pointermove", onPointerMove);
     window.addEventListener("pointerup", onPointerUp);
@@ -142,6 +155,7 @@ export function Player({ venue, collider }: { venue: VenueConfig; collider: THRE
       window.removeEventListener("blur", blur);
       document.removeEventListener("mousemove", onMouseMove);
       document.removeEventListener("pointerlockchange", onLockChange);
+      document.removeEventListener("pointerlockerror", onLockError);
       el.removeEventListener("pointerdown", onPointerDown);
       window.removeEventListener("pointermove", onPointerMove);
       window.removeEventListener("pointerup", onPointerUp);
@@ -190,6 +204,8 @@ export function Player({ venue, collider }: { venue: VenueConfig; collider: THRE
       if (k.has("KeyA") || k.has("ArrowLeft")) side -= 1;
       fwd += stick.y;
       side += stick.x;
+      if (k.has("KeyQ")) body.yaw += KEY_TURN_SPEED * frameDt;
+      if (k.has("KeyE")) body.yaw -= KEY_TURN_SPEED * frameDt;
     }
 
     // Auto-walk: steer along the route like a game character until the visitor touches the keys.
