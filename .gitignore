@@ -15,3 +15,7 @@ captures/
 
 # Venues rebuilt from test/capture by the build scripts there.
 public/venues/*-test/
+
+# Python byte-code caches
+__pycache__/
+*.pyc
