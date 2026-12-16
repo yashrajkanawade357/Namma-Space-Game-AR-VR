@@ -103,10 +103,14 @@ export function buildNavWorldFromCollider(collider: THREE.Mesh): Promise<NavWorl
 
 /**
  * Snaps a point to the walkable floor near it. Searching only a thin band around floor height
- * keeps a POI on a bed or a desk from snapping onto the furniture top.
+ * keeps a POI on a bed or a desk from snapping onto the furniture top. `level` is the height of that
+ * floor: 0 almost everywhere, and the height of a raised level (a stage, a stepped hall) for a visitor
+ * standing on one or a POI that names one; if nothing walkable is found there, the main floor is tried.
  */
-export function snapToFloor(world: NavWorld, p: Point, reach = 2.5): Point | null {
-  const r = world.query.findClosestPoint({ x: p.x, y: 0, z: p.z }, { halfExtents: { x: reach, y: FLOOR_BAND, z: reach } });
+export function snapToFloor(world: NavWorld, p: Point, reach = 2.5, level = 0): Point | null {
+  const at = (y: number) => world.query.findClosestPoint({ x: p.x, y, z: p.z }, { halfExtents: { x: reach, y: FLOOR_BAND, z: reach } });
+  let r = at(level);
+  if (!(r.success && r.polyRef) && level !== 0) r = at(0);
   return r.success && r.polyRef ? { ...r.point } : null;
 }
 
@@ -119,10 +123,10 @@ export interface Route {
   complete: boolean;
 }
 
-/** Shortest walkable route between two points, both snapped to the floor first. */
+/** Shortest walkable route between two points, both snapped to the floor first, each at its own height. */
 export function findRoute(world: NavWorld, from: Point, to: Point): Route | null {
-  const a = snapToFloor(world, from);
-  const b = snapToFloor(world, to);
+  const a = snapToFloor(world, from, 2.5, from.y);
+  const b = snapToFloor(world, to, 2.5, to.y);
   if (!a || !b) return null;
   const r = world.query.computePath(a, b, { maxPathPolys: 1024, maxStraightPathPoints: 256 });
   if (!r.success || r.path.length < 1) return null;

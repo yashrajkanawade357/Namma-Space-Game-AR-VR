@@ -16,6 +16,11 @@ export interface Poi {
   description?: string;
   /** Where the label sits, on or near the object. Navigation goes to the walkable floor beside it. */
   position: Vec3;
+  /**
+   * Height of the floor to stand on beside it, for venues with raised levels such as a stage or a stepped
+   * hall (default 0, the main floor).
+   */
+  floor?: number;
   /** Floor outline of the room or zone as [x, z] corners; clicking anywhere inside it reveals the POI. */
   zone?: [number, number][];
 }

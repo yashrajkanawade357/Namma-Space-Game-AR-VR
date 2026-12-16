@@ -126,7 +126,7 @@ const tmpQ = new THREE.Quaternion();
 const tmpV = new THREE.Vector3();
 /** Compass-style angle of a floor direction: 0 along +z, growing towards +x. A turn of t about +Y adds t to it. */
 const bearing = (x: number, z: number) => Math.atan2(x, z);
-const floorOf = (p: Poi): Point => snapToFloor(nav, { x: p.position[0], y: 0, z: p.position[2] }) ?? { x: p.position[0], y: 0, z: p.position[2] };
+const floorOf = (p: Poi): Point => snapToFloor(nav, { x: p.position[0], y: 0, z: p.position[2] }, 2.5, p.floor ?? 0) ?? { x: p.position[0], y: p.floor ?? 0, z: p.position[2] };
 
 // ---------------------------------------------------------------------------------------------- what is drawn
 

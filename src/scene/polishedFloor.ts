@@ -2,8 +2,8 @@ import * as THREE from "three";
 import { Reflector } from "three/examples/jsm/objects/Reflector.js";
 
 /**
- * A polished floor: the rebuilt floor of a scan (the `backdrop-floor` mesh from pipeline/fill-holes.mjs)
- * drawn with a live mirror image of the room mixed into its tile picture.
+ * A polished floor: the rebuilt floor of a scan (the `backdrop-floor` mesh from pipeline/fill-holes.mjs), or a
+ * modelled room's flat floor named in its venue.json, drawn with a live mirror image of the room mixed into its tile picture.
  *
  * Vitrified tile is glossy, and in a walkthrough it is the reflections of the lights, walls and doors
  * that make the floor read as a floor. A flat picture cannot show them because they move with the viewer,
@@ -12,12 +12,15 @@ import { Reflector } from "three/examples/jsm/objects/Reflector.js";
  */
 const vertexShader = /* glsl */ `
   uniform mat4 textureMatrix;
+  attribute vec2 uv1;
   varying vec4 vMirror;
   varying vec2 vTile;
+  varying vec2 vLight;
   varying vec3 vWorld;
   void main() {
     vMirror = textureMatrix * vec4(position, 1.0);
     vTile = uv;
+    vLight = uv1;
     vec4 world = modelMatrix * vec4(position, 1.0);
     vWorld = world.xyz;
     gl_Position = projectionMatrix * viewMatrix * world;
@@ -28,6 +31,8 @@ const fragmentShader = /* glsl */ `
   uniform vec3 color;
   uniform sampler2D tDiffuse;
   uniform sampler2D tTile;
+  uniform sampler2D tLight;
+  uniform float lightRange;
   uniform float gloss;
   uniform vec2 texel;
   uniform vec3 fogColor;
@@ -35,9 +40,12 @@ const fragmentShader = /* glsl */ `
   uniform float fogFar;
   varying vec4 vMirror;
   varying vec2 vTile;
+  varying vec2 vLight;
   varying vec3 vWorld;
   void main() {
     vec3 tile = texture2D(tTile, vTile).rgb;
+    // A modelled floor's baked light, laid over its planks (lightRange is 0 for a scan, whose picture is already lit).
+    if (lightRange > 0.0) tile *= texture2D(tLight, vLight).rgb * lightRange;
     vec3 toEye = cameraPosition - vWorld;
     float distance = length(toEye);
     // The mirror image, softened: a real tile's micro-texture spreads the reflection a little.
@@ -64,13 +72,20 @@ const fragmentShader = /* glsl */ `
  * Swaps the scan's rebuilt floor for a polished one. `gloss` is how mirror-like it is at a glancing
  * angle (0 to 1; polished tile is about 0.5). Returns false when the model has no rebuilt floor.
  */
-export function polishFloor(source: THREE.Object3D, gloss: number, fog: { color: THREE.ColorRepresentation; near: number; far: number }): boolean {
+export function polishFloor(
+  source: THREE.Object3D,
+  gloss: number,
+  fog: { color: THREE.ColorRepresentation; near: number; far: number },
+  meshName = "backdrop-floor",
+): boolean {
   let floor: THREE.Mesh | null = null;
   source.traverse((obj) => {
-    if ((obj as THREE.Mesh).isMesh && obj.name === "backdrop-floor") floor = obj as THREE.Mesh;
+    if ((obj as THREE.Mesh).isMesh && obj.name === meshName) floor = obj as THREE.Mesh;
   });
   const mesh = floor as THREE.Mesh | null;
-  const tile = mesh && (([] as THREE.Material[]).concat(mesh.material)[0] as THREE.MeshBasicMaterial).map;
+  const shown = mesh && (([] as THREE.Material[]).concat(mesh.material)[0] as THREE.MeshBasicMaterial);
+  const tile = shown && shown.map;
+  const light = shown ? shown.lightMap : null;
   if (!mesh || !tile || !mesh.parent) return false;
 
   // The mirror helper wants its surface in the local XY plane facing +Z: lay the floor down that way,
@@ -96,6 +111,8 @@ export function polishFloor(source: THREE.Object3D, gloss: number, fog: { color:
         tDiffuse: { value: null },
         textureMatrix: { value: null },
         tTile: { value: tile },
+        tLight: { value: light },
+        lightRange: { value: light ? shown!.lightMapIntensity / Math.PI : 0 },
         gloss: { value: gloss },
         texel: { value: new THREE.Vector2(1 / size, 1 / size) },
         fogColor: { value: new THREE.Color(fog.color) },

@@ -10,6 +10,7 @@ export function validatePoi(p: Partial<Poi>, index: number): string | null {
   if (!p.name?.trim()) return `${where}: name is missing.`;
   if (!isPoiCategory(p.category)) return `${where}: unknown category "${p.category}".`;
   if (!Array.isArray(p.position) || p.position.length !== 3 || !p.position.every(finite)) return `${where}: position must be [x, y, z] in metres.`;
+  if (p.floor !== undefined && !finite(p.floor)) return `${where}: floor must be a height in metres.`;
   if (p.zone && (!Array.isArray(p.zone) || p.zone.length < 3 || !p.zone.every((c) => Array.isArray(c) && c.length === 2 && c.every(finite))))
     return `${where}: zone must be at least three [x, z] corners.`;
   return null;
