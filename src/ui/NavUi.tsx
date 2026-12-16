@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useApp } from "../store";
 import { createSearch } from "../poi/search";
 import { CATEGORIES, type Poi } from "../poi/types";
+import { venueIdFromUrl } from "../venue/loadVenue";
 import { etaLabel, type Turn } from "../nav/guidance";
 import { jumpToPoi, routeToPoi, selectPoi, setAutoWalk, startNavigation, stopNavigation } from "../nav/runtime";
 
@@ -230,6 +231,9 @@ export function PoiCard() {
             Jump there <kbd className="kbd">J</kbd>
           </button>
         </div>
+        <a className="btn-secondary mt-2 block text-center" href={`?venue=${venueIdFromUrl()}&ar=1&to=${poi.id}`} title="The route to this place, over your camera">
+          AR guide to here
+        </a>
       </div>
     </section>
   );

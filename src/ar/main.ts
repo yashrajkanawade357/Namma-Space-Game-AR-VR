@@ -1,0 +1,612 @@
+import * as THREE from "three";
+import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
+import { loadVenue, venueIdFromUrl } from "../venue/loadVenue";
+import { loadPois } from "../poi/loadPois";
+import type { Poi } from "../poi/types";
+import type { VenueConfig } from "../venue/types";
+import { buildCollider, sliceCollider, type FloorSlice } from "../scene/collider";
+import { venueExtras } from "../scene/venueExtras";
+import { buildNavWorldFromCollider, findRoute, snapToFloor, type NavWorld, type Point } from "../nav/navmesh";
+import { ARRIVE_RADIUS, etaLabel, nextInstruction } from "../nav/guidance";
+import "../index.css";
+import "./ar.css";
+
+/**
+ * AR guide (?venue=<id>&ar=1): the route to a tagged place, drawn over the camera on the real floor.
+ *
+ * The venue's model is not shown. It is only what the route is worked out on; what the visitor sees is the
+ * camera, with the route, the destination and nearby place names placed where the model says they are.
+ * For that the page has to know where the device is and which way it faces, in the venue's coordinates:
+ *
+ *   start      the visitor says which tagged place they are standing at, and which one they are facing.
+ *   tracking   "xr": the browser's own AR (WebXR immersive-ar: Chrome on ARCore phones, WebXR browsers on
+ *              iOS) follows the device exactly. "sensors": browsers without it (Safari on iPhone and iPad)
+ *              give only the device's turning, from its motion sensors; distance walked is counted in steps.
+ *              "preview": no camera or sensors (a desktop): the scan itself stands in for the camera view,
+ *              and you look and walk with the mouse and keys. Good for rehearsing away from the building.
+ *   correcting sensors drift, so the visitor can turn the overlay, say "I am at <place>", or tap the map.
+ *
+ * ?from=<poi>&to=<poi>&face=<poi> preset the three choices (for a QR code at a start point);
+ * ?preview=1 forces the preview; ?fov=<degrees> sets the camera's field of view along its long side.
+ */
+
+type Mode = "xr" | "sensors" | "preview";
+const params = new URLSearchParams(window.location.search);
+const EYE = 1.35; // a tablet held at chest height
+const STEP = 0.62; // metres per counted step
+const ROUTE = "#35d39a";
+const LONG_SIDE_FOV = Number(params.get("fov")) || 62;
+
+const root = document.getElementById("root")!;
+root.innerHTML = `
+  <div class="ar">
+    <video id="ar-cam" playsinline muted></video>
+    <canvas id="ar-view"></canvas>
+    <div id="ar-ui">
+      <div class="ar-top">
+        <a class="chip" id="ar-back" href="?venue=${venueIdFromUrl()}">← 3D view</a>
+        <div class="panel ar-hud" id="ar-hud" hidden>
+          <strong id="ar-text"></strong>
+          <span id="ar-sub"></span>
+        </div>
+        <span class="chip" id="ar-mode" hidden></span>
+      </div>
+      <div class="ar-cross" id="ar-cross" hidden></div>
+      <div class="panel ar-card" id="ar-card">
+        <p class="eyebrow">AR guide</p>
+        <h1 class="display" id="ar-title">Loading…</h1>
+        <p class="ar-note" id="ar-note">Reading the venue and its walkable floor.</p>
+        <div id="ar-form" hidden>
+          <label>I am standing at<select id="ar-from"></select></label>
+          <label>and facing<select id="ar-face"></select></label>
+          <label>Take me to<select id="ar-to"></select></label>
+          <button type="button" class="btn-primary" id="ar-start">Start</button>
+        </div>
+        <div id="ar-align" hidden>
+          <button type="button" class="btn-primary" id="ar-aligned">Aligned</button>
+        </div>
+      </div>
+      <div class="ar-bottom" id="ar-bottom" hidden>
+        <canvas id="ar-map" width="360" height="360"></canvas>
+        <div class="ar-tools">
+          <div class="ar-row">
+            <button type="button" class="chip" id="ar-left" title="Turn the overlay left">⟲</button>
+            <button type="button" class="chip" id="ar-right" title="Turn the overlay right">⟳</button>
+            <button type="button" class="chip" id="ar-step" title="Move one step forward">Step</button>
+          </div>
+          <label class="chip ar-here">I am at<select id="ar-here"></select></label>
+          <button type="button" class="chip" id="ar-end">New route</button>
+        </div>
+      </div>
+    </div>
+  </div>`;
+
+const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+const video = $<HTMLVideoElement>("ar-cam");
+const canvas = $<HTMLCanvasElement>("ar-view");
+const map = $<HTMLCanvasElement>("ar-map");
+
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(55, 1, 0.05, 80);
+/** Everything in venue coordinates hangs here. Identity, except in WebXR, where it carries venue space into the session's space. */
+const world = new THREE.Group();
+scene.add(world);
+
+let venue: VenueConfig;
+let pois: Poi[] = [];
+let nav: NavWorld;
+let slice: FloorSlice;
+let model: THREE.Object3D | null = null;
+let mode: Mode = "preview";
+let guiding = false;
+let from: Poi, to: Poi, face: Poi;
+let goal: Point;
+
+/** Where the visitor is on the venue's floor, and the turn that brings the device's own heading into the venue's. */
+const pos = new THREE.Vector2();
+let yawOffset = 0;
+const deviceQ = new THREE.Quaternion(); // the device's attitude as its sensors (or the mouse, in preview) give it
+let previewYaw = 0;
+let previewPitch = -0.15;
+let sensorsSeen = false;
+
+const Y = new THREE.Vector3(0, 1, 0);
+const tmpQ = new THREE.Quaternion();
+const tmpV = new THREE.Vector3();
+/** Compass-style angle of a floor direction: 0 along +z, growing towards +x. A turn of t about +Y adds t to it. */
+const bearing = (x: number, z: number) => Math.atan2(x, z);
+const floorOf = (p: Poi): Point => snapToFloor(nav, { x: p.position[0], y: 0, z: p.position[2] }) ?? { x: p.position[0], y: 0, z: p.position[2] };
+
+// ---------------------------------------------------------------------------------------------- what is drawn
+
+function chevrons(): THREE.CanvasTexture {
+  const c = document.createElement("canvas");
+  c.width = c.height = 128;
+  const g = c.getContext("2d")!;
+  g.fillStyle = ROUTE;
+  g.globalAlpha = 0.55;
+  g.fillRect(0, 0, 128, 128);
+  g.globalAlpha = 1;
+  g.strokeStyle = "#ffffff";
+  g.lineWidth = 16;
+  g.lineJoin = "round";
+  g.beginPath();
+  g.moveTo(26, 92);
+  g.lineTo(64, 44);
+  g.lineTo(102, 92);
+  g.stroke();
+  const t = new THREE.CanvasTexture(c);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+const ribbonMap = chevrons();
+const ribbon = new THREE.Mesh(
+  new THREE.BufferGeometry(),
+  new THREE.MeshBasicMaterial({ map: ribbonMap, transparent: true, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -4 }),
+);
+ribbon.frustumCulled = false;
+ribbon.renderOrder = 2;
+world.add(ribbon);
+
+/** A flat strip along the route's corners, 0.34 m wide, with the chevrons running towards the goal. */
+function layRibbon(points: Point[]) {
+  const P: number[] = [];
+  const UV: number[] = [];
+  const half = 0.17;
+  let run = 0;
+  for (let i = 0; i + 1 < points.length; i++) {
+    const a = points[i], b = points[i + 1];
+    const len = Math.hypot(b.x - a.x, b.z - a.z);
+    if (len < 1e-3) continue;
+    const nx = (-(b.z - a.z) / len) * half, nz = ((b.x - a.x) / len) * half;
+    const ya = a.y + 0.03, yb = b.y + 0.03;
+    const v0 = run / 0.6, v1 = (run + len) / 0.6;
+    P.push(a.x - nx, ya, a.z - nz, a.x + nx, ya, a.z + nz, b.x + nx, yb, b.z + nz, a.x - nx, ya, a.z - nz, b.x + nx, yb, b.z + nz, b.x - nx, yb, b.z - nz);
+    UV.push(0, v0, 1, v0, 1, v1, 0, v0, 1, v1, 0, v1);
+    run += len;
+  }
+  ribbon.geometry.dispose();
+  ribbon.geometry = new THREE.BufferGeometry();
+  ribbon.geometry.setAttribute("position", new THREE.Float32BufferAttribute(P, 3));
+  ribbon.geometry.setAttribute("uv", new THREE.Float32BufferAttribute(UV, 2));
+}
+
+/** A name tag that keeps its size on screen however near or far it is (`height` is a fraction of the view's height, roughly). */
+function label(text: string, colour: string, height: number): THREE.Sprite {
+  const c = document.createElement("canvas");
+  const g = c.getContext("2d")!;
+  const font = "600 44px 'IBM Plex Sans', system-ui, sans-serif";
+  g.font = font;
+  c.width = Math.ceil(g.measureText(text).width) + 56;
+  c.height = 76;
+  g.font = font;
+  g.fillStyle = colour;
+  g.beginPath();
+  g.roundRect(0, 0, c.width, c.height, 38);
+  g.fill();
+  g.fillStyle = "#ffffff";
+  g.textBaseline = "middle";
+  g.fillText(text, 28, 40);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, depthTest: false, transparent: true, sizeAttenuation: false }));
+  s.scale.set((height * c.width) / c.height, height, 1);
+  s.renderOrder = 4;
+  return s;
+}
+
+const pin = new THREE.Group();
+const pinCone = new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.42, 20), new THREE.MeshBasicMaterial({ color: ROUTE, depthTest: false, transparent: true }));
+pinCone.rotation.x = Math.PI;
+pinCone.renderOrder = 3;
+const pinRing = new THREE.Mesh(new THREE.RingGeometry(0.34, 0.46, 40), new THREE.MeshBasicMaterial({ color: ROUTE, side: THREE.DoubleSide, depthTest: false, transparent: true, opacity: 0.85 }));
+pinRing.rotation.x = -Math.PI / 2;
+pinRing.renderOrder = 3;
+pin.add(pinCone, pinRing);
+pin.visible = false;
+world.add(pin);
+const names = new THREE.Group();
+world.add(names);
+
+// ---------------------------------------------------------------------------------------------- loading
+
+async function load() {
+  venue = await loadVenue(venueIdFromUrl());
+  if (venue.collider.url === "demo") throw new Error("The AR guide needs a scanned venue. Open ?venue=<a scan>&ar=1.");
+  const gltf = await new GLTFLoader().loadAsync(venue.collider.url, (e) => {
+    if (e.total) $("ar-note").textContent = `Reading the venue: ${Math.round((e.loaded / e.total) * 100)}%`;
+  });
+  const source = gltf.scene;
+  const t = venue.collider;
+  if (t.position) source.position.set(...t.position);
+  if (t.rotation) source.rotation.set(...(t.rotation.map(THREE.MathUtils.degToRad) as [number, number, number]));
+  if (t.scale) source.scale.setScalar(t.scale);
+  const physics = new THREE.Group();
+  physics.add(source, ...venueExtras(venue));
+  const collider = buildCollider(physics, venue.cleanup);
+  physics.remove(source);
+  slice = sliceCollider(collider);
+  $("ar-note").textContent = "Mapping the walkable floor.";
+  nav = await buildNavWorldFromCollider(collider);
+  pois = await loadPois(venue.id);
+  if (pois.length < 2) throw new Error("This venue has no tagged places to guide between yet.");
+  // The scan is shown only in the preview, as captured (its texture already holds the room's light).
+  source.traverse((obj) => {
+    const mesh = obj as THREE.Mesh;
+    if (!mesh.isMesh) return;
+    const std = mesh.material as THREE.MeshStandardMaterial;
+    mesh.material = std.map
+      ? new THREE.MeshBasicMaterial({ map: std.map, side: THREE.DoubleSide })
+      : new THREE.MeshBasicMaterial({ vertexColors: !!mesh.geometry.attributes.color, color: mesh.geometry.attributes.color ? 0xffffff : 0xdedbd4, side: THREE.DoubleSide });
+  });
+  model = source;
+  model.visible = false;
+  world.add(model);
+}
+
+/** A place to face from the start: the nearest tagged place that is far enough to aim at well. */
+function landmarkFor(start: Poi): Poi {
+  const s = floorOf(start);
+  const others = pois.filter((p) => p.id !== start.id).map((p) => ({ p, d: Math.hypot(p.position[0] - s.x, p.position[2] - s.z) }));
+  const good = others.filter((o) => o.d >= 4 && o.d <= 14).sort((a, b) => a.d - b.d);
+  return (good[0] ?? others.sort((a, b) => b.d - a.d)[0]).p;
+}
+
+function fillForm() {
+  const byName = [...pois].sort((a, b) => a.name.localeCompare(b.name));
+  const options = (selected: string) => byName.map((p) => `<option value="${p.id}"${p.id === selected ? " selected" : ""}>${p.name}</option>`).join("");
+  const has = (id: string | null) => (id && pois.some((p) => p.id === id) ? id : null);
+  const fromId = has(params.get("from")) ?? has("lifts") ?? pois[0].id;
+  const toId = has(params.get("to")) ?? pois.find((p) => p.id !== fromId)!.id;
+  $<HTMLSelectElement>("ar-from").innerHTML = options(fromId);
+  $<HTMLSelectElement>("ar-to").innerHTML = options(toId);
+  const setFace = () => {
+    const start = pois.find((p) => p.id === $<HTMLSelectElement>("ar-from").value)!;
+    $<HTMLSelectElement>("ar-face").innerHTML = options(has(params.get("face")) ?? landmarkFor(start).id);
+  };
+  setFace();
+  $("ar-from").addEventListener("change", setFace);
+  $<HTMLSelectElement>("ar-here").innerHTML = `<option value="">…</option>` + options("");
+  $("ar-title").textContent = venue.name;
+  $("ar-note").textContent = "Stand at a tagged place, face another one, and choose where to go.";
+  $("ar-form").hidden = false;
+}
+
+// ---------------------------------------------------------------------------------------------- tracking
+
+/** The device's attitude from its orientation sensors, as a camera rotation (the W3C device orientation angles). */
+function onOrientation(e: DeviceOrientationEvent) {
+  if (e.alpha === null || e.beta === null || e.gamma === null) return;
+  sensorsSeen = true;
+  const rad = THREE.MathUtils.degToRad;
+  const screen = rad((window.screen.orientation?.angle ?? (window as unknown as { orientation?: number }).orientation ?? 0) as number);
+  deviceQ.setFromEuler(new THREE.Euler(rad(e.beta), rad(e.alpha), -rad(e.gamma), "YXZ"));
+  deviceQ.multiply(tmpQ.setFromAxisAngle(new THREE.Vector3(1, 0, 0), -Math.PI / 2)); // the camera looks out of the back of the device
+  deviceQ.multiply(tmpQ.setFromAxisAngle(new THREE.Vector3(0, 0, 1), -screen)); // and the page may be turned on the screen
+}
+
+/** Counts steps from the bounce in the device's acceleration: one step each time it rises clear of its resting level. */
+let gravity = 9.81, bounce = 0, above = false, lastStep = 0;
+function onMotion(e: DeviceMotionEvent) {
+  const a = e.accelerationIncludingGravity;
+  if (!a || a.x === null || a.y === null || a.z === null || !guiding || mode !== "sensors") return;
+  const m = Math.hypot(a.x, a.y, a.z);
+  gravity += (m - gravity) * 0.02;
+  bounce += (m - gravity - bounce) * 0.35;
+  const now = performance.now();
+  if (!above && bounce > 1.0 && now - lastStep > 330) {
+    above = true;
+    lastStep = now;
+    stepForward(STEP);
+  } else if (above && bounce < 0.3) above = false;
+}
+
+/** The way the camera faces along the floor, in venue coordinates. */
+function forward(): THREE.Vector2 {
+  if (mode === "xr") {
+    const m = renderer.xr.getCamera().matrixWorld;
+    tmpV.set(-m.elements[8], 0, -m.elements[10]).applyAxisAngle(Y, -world.rotation.y);
+  } else tmpV.set(0, 0, -1).applyQuaternion(camera.quaternion).setY(0);
+  if (tmpV.lengthSq() < 1e-6) tmpV.set(0, 0, -1);
+  tmpV.normalize();
+  return new THREE.Vector2(tmpV.x, tmpV.z);
+}
+
+/** Walks a distance the way the camera faces, staying on the walkable floor. */
+function stepForward(distance: number) {
+  if (mode === "xr") return;
+  const f = forward();
+  const next = snapToFloor(nav, { x: pos.x + f.x * distance, y: 0, z: pos.y + f.y * distance }, 0.7);
+  if (next) pos.set(next.x, next.z);
+}
+
+/** Puts the visitor at a point of the venue's floor, whatever the tracking is. */
+function standAt(p: { x: number; z: number }) {
+  if (mode === "xr") {
+    // Slide venue space so that the place the device is now becomes that point.
+    const c = renderer.xr.getCamera().getWorldPosition(new THREE.Vector3());
+    const r = tmpV.set(p.x, 0, p.z).applyAxisAngle(Y, world.rotation.y);
+    world.position.set(c.x - r.x, 0, c.z - r.z);
+  }
+  pos.set(p.x, p.z);
+}
+
+/** Turns venue space about the visitor so that the camera's present heading becomes the direction (dx, dz). */
+function faceAlong(dx: number, dz: number) {
+  const want = bearing(dx, dz);
+  if (mode === "xr") {
+    const m = renderer.xr.getCamera().matrixWorld;
+    world.rotation.y = bearing(-m.elements[8], -m.elements[10]) - want;
+    standAt({ x: pos.x, z: pos.y });
+  } else if (mode === "sensors") {
+    tmpV.set(0, 0, -1).applyQuaternion(deviceQ);
+    yawOffset = want - bearing(tmpV.x, tmpV.z);
+  } else previewYaw = want - Math.PI; // the preview's own camera: yaw 0 looks along -z
+}
+
+function turnOverlay(by: number) {
+  if (mode === "xr") {
+    world.rotation.y += by;
+    standAt({ x: pos.x, z: pos.y });
+  } else if (mode === "sensors") yawOffset += by;
+  else previewYaw += by;
+}
+
+async function startCamera(): Promise<boolean> {
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: "environment" }, width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false });
+    video.srcObject = stream;
+    await video.play();
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+async function startXr(): Promise<boolean> {
+  const xr = (navigator as Navigator & { xr?: XRSystem }).xr;
+  if (!xr || params.has("preview") || !(await xr.isSessionSupported("immersive-ar").catch(() => false))) return false;
+  try {
+    const session = await xr.requestSession("immersive-ar", { requiredFeatures: ["local-floor"], optionalFeatures: ["dom-overlay"], domOverlay: { root: $("ar-ui") } });
+    renderer.xr.enabled = true;
+    renderer.xr.setReferenceSpaceType("local-floor");
+    await renderer.xr.setSession(session);
+    session.addEventListener("end", () => window.location.reload());
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+// ---------------------------------------------------------------------------------------------- the three stages
+
+async function start() {
+  // iOS hands out the motion sensors only from inside a tap, so this comes before anything that waits.
+  const ask = (ev: unknown) => (typeof (ev as { requestPermission?: () => Promise<string> })?.requestPermission === "function" ? (ev as { requestPermission: () => Promise<string> }).requestPermission().catch(() => "denied") : Promise.resolve("granted"));
+  const asked = params.has("preview") ? null : Promise.all([ask(window.DeviceOrientationEvent), ask(window.DeviceMotionEvent)]);
+  const pick = (id: string) => pois.find((p) => p.id === $<HTMLSelectElement>(id).value)!;
+  [from, to, face] = [pick("ar-from"), pick("ar-to"), pick("ar-face")];
+  if (from.id === to.id) return void ($("ar-note").textContent = "Choose a destination other than where you are.");
+  if (face.id === from.id) return void ($("ar-note").textContent = "Choose a place to face other than where you are.");
+  goal = floorOf(to);
+  const here = floorOf(from);
+  pos.set(here.x, here.z);
+  $("ar-form").hidden = true;
+  $("ar-note").textContent = "Starting the camera…";
+
+  if (await startXr()) mode = "xr";
+  else if (asked && (await asked).every((r) => r === "granted")) {
+    window.addEventListener("deviceorientation", onOrientation);
+    window.addEventListener("devicemotion", onMotion);
+    await new Promise((r) => setTimeout(r, 900)); // a desktop has the events' names but never sends one: no camera asked for there
+    mode = sensorsSeen && (await startCamera()) ? "sensors" : "preview";
+  } else mode = "preview";
+
+  if (model) model.visible = mode === "preview";
+  video.hidden = mode !== "sensors";
+  scene.background = mode === "preview" ? new THREE.Color("#ebe7e0") : null;
+  $("ar-mode").textContent = mode === "xr" ? "Tracking: device AR" : mode === "sensors" ? "Tracking: motion sensors" : "Preview: no camera";
+  $("ar-mode").hidden = false;
+  fitCamera();
+  faceAlong(face.position[0] - here.x, face.position[2] - here.z); // the preview needs no aiming; the others are aimed next
+  $("ar-title").textContent = "Line up";
+  $("ar-note").textContent =
+    mode === "preview"
+      ? `This device has no camera tracking, so this is a preview in the scan. You are at ${from.name}, facing ${face.name}. Drag to look, W A S D or Step to walk.`
+      : `Stand at ${from.name}. Point the mark in the middle of the screen at ${face.name}, hold the device upright, and press Aligned.`;
+  $("ar-cross").hidden = mode === "preview";
+  $("ar-align").hidden = false;
+}
+
+function aligned() {
+  const here = floorOf(from);
+  if (mode !== "preview") faceAlong(face.position[0] - here.x, face.position[2] - here.z);
+  $("ar-card").hidden = true;
+  $("ar-cross").hidden = true;
+  $("ar-hud").hidden = false;
+  $("ar-bottom").hidden = false;
+  $("ar-step").hidden = mode === "xr";
+  pin.position.set(goal.x, goal.y, goal.z);
+  pin.visible = true;
+  const tall = label(to.name, "#12805c", 0.055);
+  tall.position.set(0, 1.75, 0);
+  pin.add(tall);
+  for (const p of pois) {
+    if (p.id === to.id) continue;
+    const s = label(p.name, "rgba(18,22,20,0.82)", 0.036);
+    s.position.set(p.position[0], Math.max(p.position[1], 1.2) + 0.25, p.position[2]);
+    s.userData.at = new THREE.Vector2(p.position[0], p.position[2]);
+    names.add(s);
+  }
+  guiding = true;
+}
+
+// ---------------------------------------------------------------------------------------------- every frame
+
+let route: Point[] = [];
+let lastRoute = 0;
+let arrived = false;
+function guide(now: number) {
+  if (mode === "xr") {
+    const c = renderer.xr.getCamera().getWorldPosition(tmpV);
+    c.sub(world.position).applyAxisAngle(Y, -world.rotation.y);
+    pos.set(c.x, c.z);
+  }
+  if (now - lastRoute < 350) return;
+  lastRoute = now;
+  const r = findRoute(nav, { x: pos.x, y: 0, z: pos.y }, goal);
+  if (!r) return void ($("ar-text").textContent = "No walkable way from here. Tap the map where you are.");
+  route = r.points;
+  layRibbon(route);
+  const left = Math.hypot(goal.x - pos.x, goal.z - pos.y) < ARRIVE_RADIUS ? 0 : r.length;
+  const next = nextInstruction(route, left);
+  arrived = next.turn === "arrive";
+  $("ar-text").textContent = arrived ? `You have arrived: ${to.name}` : next.text;
+  $("ar-sub").textContent = arrived ? "" : `${to.name} · ${left < 10 ? left.toFixed(1) : Math.round(left)} m · ${etaLabel(left)}`;
+  for (const s of names.children) {
+    const d = (s.userData.at as THREE.Vector2).distanceTo(pos);
+    s.visible = d > 1.2 && d < 9; // not the place you are standing at, nor ones too far to matter
+  }
+}
+
+function drawMap() {
+  const g = map.getContext("2d")!;
+  const b = slice.bounds, pad = 14;
+  const k = Math.min((map.width - 2 * pad) / (b.max.x - b.min.x), (map.height - 2 * pad) / (b.max.z - b.min.z));
+  const ox = (map.width - k * (b.max.x - b.min.x)) / 2, oz = (map.height - k * (b.max.z - b.min.z)) / 2;
+  const X = (x: number) => ox + (x - b.min.x) * k, Z = (z: number) => oz + (z - b.min.z) * k;
+  map.dataset.k = String(k);
+  map.dataset.ox = String(ox - b.min.x * k);
+  map.dataset.oz = String(oz - b.min.z * k);
+  g.clearRect(0, 0, map.width, map.height);
+  g.lineCap = "round";
+  g.strokeStyle = "rgba(231,235,232,0.75)";
+  g.lineWidth = 1.5;
+  g.beginPath();
+  for (const [x1, z1, x2, z2] of slice.walls) {
+    g.moveTo(X(x1), Z(z1));
+    g.lineTo(X(x2), Z(z2));
+  }
+  g.stroke();
+  if (route.length > 1) {
+    g.strokeStyle = ROUTE;
+    g.lineWidth = 5;
+    g.beginPath();
+    route.forEach((p, i) => (i ? g.lineTo(X(p.x), Z(p.z)) : g.moveTo(X(p.x), Z(p.z))));
+    g.stroke();
+  }
+  g.fillStyle = ROUTE;
+  g.beginPath();
+  g.arc(X(goal.x), Z(goal.z), 8, 0, Math.PI * 2);
+  g.fill();
+  const f = forward();
+  g.save();
+  g.translate(X(pos.x), Z(pos.y));
+  g.rotate(Math.atan2(f.y, f.x));
+  g.fillStyle = "#ffffff";
+  g.strokeStyle = "#12805c";
+  g.lineWidth = 3;
+  g.beginPath();
+  g.moveTo(15, 0);
+  g.lineTo(-9, 9);
+  g.lineTo(-4, 0);
+  g.lineTo(-9, -9);
+  g.closePath();
+  g.fill();
+  g.stroke();
+  g.restore();
+}
+
+/** The camera's field of view up the screen, from the video's shape and how much of it the screen crops away. */
+function fitCamera() {
+  const w = window.innerWidth, h = window.innerHeight;
+  renderer.setSize(w, h, false);
+  camera.aspect = w / h;
+  let fov = 55;
+  if (mode === "sensors" && video.videoWidth) {
+    const vw = video.videoWidth, vh = video.videoHeight;
+    const half = Math.tan(THREE.MathUtils.degToRad(LONG_SIDE_FOV / 2));
+    const up = vw >= vh ? (half * vh) / vw : half; // half-tangent of the video's own view up its frame
+    fov = 2 * THREE.MathUtils.radToDeg(Math.atan(vw / vh > w / h ? up : (up * (vw / vh)) / (w / h)));
+  }
+  camera.fov = fov;
+  camera.updateProjectionMatrix();
+}
+
+const keys = new Set<string>();
+let last = performance.now();
+function frame(now: number) {
+  const dt = Math.min((now - last) / 1000, 0.1);
+  last = now;
+  if (mode !== "xr") {
+    if (mode === "preview") {
+      deviceQ.setFromEuler(new THREE.Euler(previewPitch, previewYaw, 0, "YXZ"));
+      const walk = (keys.has("KeyW") || keys.has("ArrowUp") ? 1 : 0) - (keys.has("KeyS") || keys.has("ArrowDown") ? 1 : 0);
+      if (walk && guiding) stepForward(walk * 1.4 * dt);
+      previewYaw += ((keys.has("KeyA") || keys.has("ArrowLeft") ? 1 : 0) - (keys.has("KeyD") || keys.has("ArrowRight") ? 1 : 0)) * 1.6 * dt;
+      camera.quaternion.copy(deviceQ);
+    } else camera.quaternion.setFromAxisAngle(Y, yawOffset).multiply(deviceQ);
+    camera.position.set(pos.x, EYE, pos.y);
+  }
+  if (guiding) {
+    guide(now);
+    ribbonMap.offset.y -= dt * 0.9;
+    pinCone.position.y = 1.15 + Math.sin(now / 300) * 0.06;
+    drawMap();
+  }
+  renderer.render(scene, camera);
+}
+
+// ---------------------------------------------------------------------------------------------- wiring
+
+$("ar-start").addEventListener("click", () => void start());
+$("ar-aligned").addEventListener("click", aligned);
+$("ar-left").addEventListener("click", () => turnOverlay(THREE.MathUtils.degToRad(4)));
+$("ar-right").addEventListener("click", () => turnOverlay(THREE.MathUtils.degToRad(-4)));
+$("ar-step").addEventListener("click", () => stepForward(STEP));
+$("ar-end").addEventListener("click", () => window.location.reload());
+$<HTMLSelectElement>("ar-here").addEventListener("change", (e) => {
+  const p = pois.find((x) => x.id === (e.target as HTMLSelectElement).value);
+  if (p) {
+    const f = floorOf(p);
+    standAt({ x: f.x, z: f.z });
+  }
+  (e.target as HTMLSelectElement).value = "";
+});
+map.addEventListener("click", (e) => {
+  const r = map.getBoundingClientRect();
+  const k = Number(map.dataset.k), sx = map.width / r.width;
+  const p = snapToFloor(nav, { x: ((e.clientX - r.left) * sx - Number(map.dataset.ox)) / k, y: 0, z: ((e.clientY - r.top) * sx - Number(map.dataset.oz)) / k }, 1.5);
+  if (p) standAt({ x: p.x, z: p.z });
+});
+let drag: { x: number; y: number } | null = null;
+canvas.addEventListener("pointerdown", (e) => {
+  if (mode !== "preview") return;
+  drag = { x: e.clientX, y: e.clientY };
+  canvas.setPointerCapture(e.pointerId);
+});
+canvas.addEventListener("pointermove", (e) => {
+  if (!drag) return;
+  previewYaw += (e.clientX - drag.x) * 0.004;
+  previewPitch = THREE.MathUtils.clamp(previewPitch + (e.clientY - drag.y) * 0.004, -1.2, 1.2);
+  drag = { x: e.clientX, y: e.clientY };
+});
+canvas.addEventListener("pointerup", () => (drag = null));
+window.addEventListener("keydown", (e) => keys.add(e.code));
+window.addEventListener("keyup", (e) => keys.delete(e.code));
+window.addEventListener("resize", fitCamera);
+video.addEventListener("loadedmetadata", fitCamera);
+
+load()
+  .then(() => {
+    fillForm();
+    fitCamera();
+    renderer.setAnimationLoop(frame);
+  })
+  .catch((err: Error) => {
+    $("ar-title").textContent = "Couldn't start";
+    $("ar-note").textContent = err.message;
+  });

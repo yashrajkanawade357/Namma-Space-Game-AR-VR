@@ -35,6 +35,12 @@ export function TopBar({ venue, isDemo }: { venue: VenueConfig; isDemo: boolean 
       <VenueSwitcher venue={venue} />
       {isDemo && <span className="chip chip-warn hidden sm:inline-flex">Demo layout, not a scan</span>}
       <div className="ml-auto flex items-center gap-1">
+        {/* The AR guide is its own page on the same venue (src/ar): the route drawn over the device's camera. It needs a scan. */}
+        {!isDemo && (
+          <a href={`?venue=${venue.id}&ar=1`} className="chip mr-1 !border-[var(--route)] !font-semibold !text-[var(--route-fg)]" title="AR guide: the route over your camera" aria-label="Open the AR guide">
+            AR
+          </a>
+        )}
         <IconButton label={view === "overview" ? "Back to walking (V)" : "Overview (V)"} pressed={view === "overview"} onClick={toggleOverview}>
           <path d="M12 3 3 8l9 5 9-5-9-5Z" />
           <path d="m3 13 9 5 9-5" />
