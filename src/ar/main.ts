@@ -292,12 +292,34 @@ function fillForm() {
 
 // ---------------------------------------------------------------------------------------------- tracking
 
+/**
+ * How far the page is turned on the screen from the device's own upright (portrait), in degrees, in the sense of
+ * window.orientation: 90 when the device's right edge is up. The sensors report the device's attitude, not the page's, so a
+ * landscape page needs this quarter turn taken out, or everything is drawn lying on its side.
+ *
+ * Browsers are meant to say (screen.orientation.angle, window.orientation), but Safari on an iPad asks for desktop sites,
+ * where window.orientation does not exist and the angle reads 0 in landscape. So on iPhone and iPad it is worked out from
+ * gravity instead: which way is up in the device's own axes, read from the same three angles. The page's shape says whether
+ * it is upright or on its side; gravity says which of the two ways. Held flat (looking straight down) gravity says nothing,
+ * so the last answer stands.
+ */
+const IOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+let turned = 0;
+function screenTurn(beta: number, gamma: number): number {
+  if (!IOS) return (window.screen.orientation?.angle ?? (window as unknown as { orientation?: number }).orientation ?? 0) as number;
+  const upX = -Math.cos(beta) * Math.sin(gamma), upY = Math.sin(beta); // "up" along the device's right edge and its top edge
+  if (window.innerWidth > window.innerHeight) {
+    if (Math.abs(upX) > 0.3 || Math.abs(turned) !== 90) turned = upX >= 0 ? 90 : -90;
+  } else if (Math.abs(upY) > 0.3 || Math.abs(turned) === 90) turned = upY >= 0 ? 0 : 180;
+  return turned;
+}
+
 /** The device's attitude from its orientation sensors, as a camera rotation (the W3C device orientation angles). */
 function onOrientation(e: DeviceOrientationEvent) {
   if (e.alpha === null || e.beta === null || e.gamma === null) return;
   sensorsSeen = true;
   const rad = THREE.MathUtils.degToRad;
-  const screen = rad((window.screen.orientation?.angle ?? (window as unknown as { orientation?: number }).orientation ?? 0) as number);
+  const screen = rad(screenTurn(rad(e.beta), rad(e.gamma)));
   deviceQ.setFromEuler(new THREE.Euler(rad(e.beta), rad(e.alpha), -rad(e.gamma), "YXZ"));
   deviceQ.multiply(tmpQ.setFromAxisAngle(new THREE.Vector3(1, 0, 0), -Math.PI / 2)); // the camera looks out of the back of the device
   deviceQ.multiply(tmpQ.setFromAxisAngle(new THREE.Vector3(0, 0, 1), -screen)); // and the page may be turned on the screen
