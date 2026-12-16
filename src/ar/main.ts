@@ -250,6 +250,7 @@ async function load() {
   if (pois.length < 2) throw new Error("This venue has no tagged places to guide between yet.");
   // The scan is shown only in the preview, as captured (its texture already holds the room's light).
   source.traverse((obj) => {
+    if (obj.userData.doorwayColliderOnly) obj.visible = false; // kept for routing only, as in the 3D view
     const mesh = obj as THREE.Mesh;
     if (!mesh.isMesh) return;
     const std = mesh.material as THREE.MeshStandardMaterial;
