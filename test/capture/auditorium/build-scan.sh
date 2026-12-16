@@ -1,11 +1,12 @@
 #!/usr/bin/env bash
-# Builds the scan version of the auditorium (public/venues/auditorium-scan): the modelled room's clean shapes, wearing the
-# Scaniverse captures' own pictures on its stage floor, its carpet and its stage walls.
+# Builds the scan version of the auditorium (public/venues/auditorium-scan): the modelled room's clean floors, walls and ceilings,
+# wearing the Scaniverse captures' own pictures, with the real objects cut out of the captures standing in it.
 #   bash build-scan.sh <repo> <dir with the scans 164452.glb, 164908.glb, 172543.glb> <work dir of build.sh>
 # Run build.sh first with the same work dir. This script then:
-#   1. places the three captures on the room's grid, cuts them straight, levels and straightens them (blender/scan-fit.py);
-#   2. lays their pictures onto the model's surfaces (blender/auditorium.py in "skin" mode), in a copy of the bake;
-#   3. assembles the venue, with paler plank textures on the stage's steps and front so they sit with the scanned floor.
+#   1. places the three captures on the room's grid, cuts them straight, levels and straightens them, and cuts the real objects out
+#      of them: the riser, both curtains, the back wall's fittings, the floor speakers and the rows of seats (blender/scan-fit.py);
+#   2. lays the captures' pictures onto the model's stage floor, carpet and stage walls (blender/auditorium.py in "skin" mode);
+#   3. assembles the venue: the modelled seats and stage fittings are kept for walking only, and the cut-outs are shown in their place.
 set -e
 R="$1"; S="$2"; O="$3"; H="$R/test/capture/auditorium"; BLENDER="${BLENDER:-/c/Program Files/Blender Foundation/Blender 5.3/blender.exe}"
 mkdir -p "$O/scan" "$O/tex-scan"; cp "$O/tex/"* "$O/tex-scan/"
@@ -19,5 +20,6 @@ PY
 rm -rf "$O/bake-scan"; cp -r "$O/bake" "$O/bake-scan"
 "$BLENDER" --background --python "$H/blender/scan-fit.py" -- "$S" "$O/scan/scans.glb" 2>&1 | grep -E "^SCAN"
 "$BLENDER" --background --python "$H/blender/auditorium.py" -- "$O/tex" "$O/bake-scan" skin all "$O/scan/scans.glb" 2>&1 | grep -E "^AUD skin"
-node "$R/pipeline/assemble-lit.mjs" "$R" "$O/bake-scan" "$O/tex-scan" "$R/public/venues/auditorium-scan/auditorium-scan.glb" --skins 2>&1 | grep -v Deprecat
+node "$R/pipeline/assemble-lit.mjs" "$R" "$O/bake-scan" "$O/tex-scan" "$O/scan/shell.glb" --skins --collider-only=seats,stage-fittings --without=planks_dark 2>&1 | grep -v Deprecat
+node "$R/pipeline/merge-glb.mjs" "$O/scan/shell.glb" "$R/public/venues/auditorium-scan/auditorium-scan.glb" "$O/scan/scans-parts.glb" 2>&1 | tail -1
 node "$R/pipeline/check-venue.mjs" "$R/public/venues/auditorium-scan" | tail -3

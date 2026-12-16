@@ -6,7 +6,7 @@ const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffe
 renderer.outputColorSpace = THREE.SRGBColorSpace; const scene = new THREE.Scene();
 window.loadModel = async (url) => {
   const g = await new GLTFLoader().loadAsync(url);
-  g.scene.traverse((o) => { if (!o.isMesh) return; const s = o.material; const light = s.aoMap ?? null; if (light) light.colorSpace = THREE.SRGBColorSpace; if (s.map) s.map.anisotropy = 8;
+  g.scene.traverse((o) => { if (o.userData.doorwayColliderOnly) o.visible = false; if (!o.isMesh) return; const s = o.material; const light = s.aoMap ?? null; if (light) light.colorSpace = THREE.SRGBColorSpace; if (s.map) s.map.anisotropy = 8;
     o.material = new THREE.MeshBasicMaterial({ map: s.map ?? null, color: s.color, lightMap: light, lightMapIntensity: 2 * Math.PI, side: THREE.DoubleSide, toneMapped: false }); });
   scene.add(g.scene); return true;
 };

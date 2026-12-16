@@ -24,11 +24,24 @@ PIECES = [
          floor=dict(level=0.0, band=0.25), planes=[("z", 0.0, 0.4), ("x", -HW, 0.35)], ceiling=(3.0, 0.3)),
     # the seating, 16 Dec: from the front row back
     # Measured on the grid (seatprofile.mjs): its rows stand a metre apart, and the right-hand end of every row lay about 0.15 m nearer
-    # the stage than its middle, so it is turned 2.9 degrees more than the first placing by eye. Where its risers stand cannot be read
+    # the stage than its middle, so it is turned 2.9 degrees more than the first placing by eye. Across the hall it is set by the
+    # one wall it caught: the low carpeted wall of the left aisle, which must stand on the hall's left wall line (0.7 m left of the
+    # first placing). Its rows are then 7.2 m long and centred: thirteen seats. Where its risers stand cannot be read
     # to better than 0.3 m, because the seats hide them; its rows of seats fall within 0.3 m of the modelled ones as placed here.
-    dict(name="scan-seats", file="172543.glb", yaw=167.4, move=(0.5, -0.9, 6.4), turn=(-2.87, 5.5), keep=dict(z0=SEAM, x0=-HW, x1=HW, y0=-0.12),
+    dict(name="scan-seats", file="172543.glb", yaw=167.4, move=(-0.2, -0.9, 6.4), turn=(-2.87, 5.5), keep=dict(z0=SEAM, x0=-HW, x1=HW, y0=-0.12),
          steps=dict(first=ZM, tread=1.0, rise=0.125, count=8), planes=[("x", -HW, 0.4), ("x", HW, 0.4)], ceiling=None),
 ]
+# Objects to lift out of each scan, as boxes on the venue's grid: x from, x to, y from, y to, z from, z to. The pivoting side panels
+# were tried and left out: seen edge-on by the scanner, they came out as thin blades and blobs.
+CUTS = {
+    "scan-stage": [("scan-riser", (-2.1, 1.3, 0.5, 1.15, -5.68, -3.85)), ("scan-curtain-left", (-4.5, -3.55, 0.5, 3.05, -1.75, -0.75)), ("scan-curtain-right", (3.55, 4.5, 0.5, 3.05, -1.75, -0.75)),
+                   ("scan-back-wall-fittings", (1.2, 3.7, 0.5, 2.4, -5.69, -5.15)), ("scan-wing-extinguisher", (-4.49, -3.95, 0.9, 2.5, -5.69, -4.6)), # each floor speaker in its own box, so the loose pale shards between the two right-hand ones (the scan's broken catch of
+                   # the screen standing in front of the stage) are left behind
+                   ("scan-monitor-1", (-3.05, -1.75, 0.5, 1.05, -0.85, -0.02)), ("scan-monitor-2", (-1.4, -0.45, 0.5, 1.05, -0.9, -0.2)),
+                   ("scan-monitor-3", (0.8, 1.75, 0.5, 1.05, -0.7, -0.15)), ("scan-monitor-4", (2.5, 3.5, 0.5, 1.05, -1.0, -0.33))],
+    "scan-seats": [("scan-seat-rows", (-3.75, 3.75, 0.0, 2.1, SEAM, 9.45))],      # the rows only: the aisles and their low walls stay the clean modelled ones
+}
+PARTS, PIECES_DONE = [], []
 bpy.ops.wm.read_factory_settings(use_empty=True); scene = bpy.context.scene
 def venue(co): return np.stack([co[:, 0], co[:, 2], -co[:, 1]], axis=1)
 def blender(v): return np.stack([v[:, 0], -v[:, 2], v[:, 1]], axis=1)
@@ -107,7 +120,33 @@ for p in PIECES:
         i = 0 if axis == "x" else 2; m = (np.abs(n[:, i]) > 0.6) & (np.abs(v[:, i] - at) < tol); v[m, i] = at
     me.vertices.foreach_set("co", blender(v).reshape(-1)); me.update()
     for m in me.materials: m.use_backface_culling = False
+    # Real objects, cut out of the scan with flat cuts. The room's own surfaces are left behind (the floor each stands on, the wall
+    # each hangs on): the clean shell carries those, with this scan's picture laid on it, so only the object itself is lifted out.
+    if "steps" in p: surface = (v[:, 1] - p["steps"]["rise"] * np.searchsorted(Zr, v[:, 2] - 1e-4)) < 0.3      # with the carpet scraps and step edges under the seats
+    else: surface = v[:, 1] < p["floor"]["level"] + 0.035
+    for axis, at, tol in p["planes"]: surface |= np.abs(v[:, 0 if axis == "x" else 2] - at) < 1e-4
+    for part, (x0, x1, y0, y1, z0, z1) in CUTS.get(p["name"], []):
+        me2 = me.copy(); ob2 = bpy.data.objects.new(part, me2); scene.collection.objects.link(ob2); bm = bmesh.new(); bm.from_mesh(me2); bm.verts.ensure_lookup_table()
+        bmesh.ops.delete(bm, geom=[f for f in bm.faces if all(surface[q.index] for q in f.verts)], context="FACES")
+        for co, no in (((x0, 0, 0), (-1, 0, 0)), ((x1, 0, 0), (1, 0, 0)), ((0, -z0, 0), (0, 1, 0)), ((0, -z1, 0), (0, -1, 0)), ((0, 0, y0), (0, 0, -1)), ((0, 0, y1), (0, 0, 1))):
+            bmesh.ops.bisect_plane(bm, geom=bm.verts[:] + bm.edges[:] + bm.faces[:], dist=1e-5, plane_co=co, plane_no=no, clear_outer=True)
+        bm.faces.index_update(); seen = set(); doomed = []
+        for f in bm.faces:
+            if f.index in seen: continue
+            island = [f]; seen.add(f.index); i = 0
+            while i < len(island):
+                for e in island[i].edges:
+                    for g in e.link_faces:
+                        if g.index not in seen: seen.add(g.index); island.append(g)
+                i += 1
+            if sum(g.calc_area() for g in island) < 0.04: doomed += island
+        bmesh.ops.delete(bm, geom=doomed, context="FACES"); kept = len(bm.faces); bm.to_mesh(me2); bm.free(); ob2["doorwayVisualOnly"] = True; PARTS.append(ob2)
+        print("SCAN   cut out", part, kept, "faces", flush=True)
+    PIECES_DONE.append(ob)
     ob["doorwayVisualOnly"] = True                    # for looking at only: the melted shapes of a scan are no good to walk among, so the shell behind it carries the walking
     print("SCAN", p["name"], len(me.polygons), "faces kept;", int(on_floor.sum()), "floor points levelled", flush=True)
-bpy.ops.export_scene.gltf(filepath=OUT, export_format="GLB", export_image_format="JPEG", export_yup=True, export_apply=True, export_extras=True)
+for group, path in ((PIECES_DONE, OUT), (PARTS, OUT.replace(".glb", "-parts.glb"))):       # the whole placed scans, and the objects cut out of them
+    bpy.ops.object.select_all(action="DESELECT")
+    for o in group: o.select_set(True)
+    if group: bpy.ops.export_scene.gltf(filepath=path, export_format="GLB", export_image_format="JPEG", export_yup=True, export_apply=True, export_extras=True, use_selection=True)
 print("SCAN done ->", OUT)
