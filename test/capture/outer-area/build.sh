@@ -136,7 +136,15 @@ node pipeline/clear-ring.mjs "$O/h0yg.glb" "$O/h0yh.glb" --centre "3.0,1.8" --ra
 # cleared here, with its railing and kerb and the scraps at its stairs end, and rebuilt straight from its own picture
 # (textures/make-glass.py, blender/toilet-corridor.py)
 node pipeline/plain-wall.mjs "$O/h0yh.glb" "$O/h0yi.glb" --from "2.62,5.56" --to "5.64,0.49" --room "0,2" --reach "0.6,1.0" 2>&1 | tail -1 | cut -c1-120
-node pipeline/clear-ring.mjs "$O/h0yi.glb" "$O/h0z0.glb" --centre "1.8,-2.45" --radius "0,2.75" --height "2.33,9" --angles "18,215" 2>&1 | tail -1 | cut -c1-120
+# The long corridor's wall on the stairs side, from its mouth to the end of the west stairs' pier. The corridor scan has it as a
+# loose sheet, torn along the bottom and at its lobby end, standing 0.8 m clear of the rebuilt stairs, with scraps of it on the
+# floor either side. Cleared (0.9 m each way from its line); the west stairs' pier is built out to this line below instead
+node pipeline/plain-wall.mjs "$O/h0yi.glb" "$O/h0yj.glb" --from "-4.61,-3.07" --to "-2.52,-6.55" --room "-5,-5" --reach "0.9,0.9" 2>&1 | tail -1 | cut -c1-120
+# The same wall further in, from the pier to the frame of the corridor's second door on that side (4.4 m). The scan has it torn
+# along the top and bottom and around its first door, whose frame bulges and whose lower third is a smear. Cleared; a plain wall
+# with that door straightened stands on its line instead (textures/make-corridor-door.py, blender/toilet-corridor.py)
+node pipeline/plain-wall.mjs "$O/h0yj.glb" "$O/h0yk.glb" --from "-2.618,-6.310" --to "-0.352,-10.080" --room "-2.65,-8.08" --reach "0.6,0.5" 2>&1 | tail -1 | cut -c1-120
+node pipeline/clear-ring.mjs "$O/h0yk.glb" "$O/h0z0.glb" --centre "1.8,-2.45" --radius "0,2.75" --height "2.33,9" --angles "18,215" 2>&1 | tail -1 | cut -c1-120
 # ... and the curved wall itself between the counter top and there: it is plain, and its scanned sheet has a torn outline
 node pipeline/clear-ring.mjs "$O/h0z0.glb" "$O/h0z.glb" --centre "1.56,-2.29" --radius "0,1.75" --height "1.15,2.4" --angles "18,215" 2>&1 | tail -1 | cut -c1-120
 # (the blue of everything rebuilt, the desk's panels here and the canopy later, is the blue of the scanned side counter, 6,121,186:
@@ -160,7 +168,9 @@ node pipeline/add-stairs.mjs "$O/h0c.glb" "$O/h1.glb" --bottom "3.435,0.089;4.58
 # (west flight: the scans show landing floor carrying on to the right of its top, towards the projector room, the mirror of the
 # east landing's side-door nook. So its right-hand wall stops at the top step too. The scans have that recess and its door only in shreds, so it is
 # built clean, 0.85 m deep, with the door put back together from the east landing's scanned side door, textures/make-side-door.py.)
-node pipeline/add-stairs.mjs "$O/h1.glb" "$O/h2.glb" --bottom "-2.8,-2.95;-1.3,-2.15" --run 2.0 --rise 1.0 --steps 7 --walls 3.5 --beyond 1.1 --beyond-right 0 --wall-left 0.8 --wall-right 0.1 --clear-left 0.8 --clear-right 0.25 --clear-front 0.5 --tread-image test/capture/outer-area/textures/photo-granite-tread.jpg --riser-image test/capture/outer-area/textures/photo-granite-riser.jpg --step-tile 0.6 --landing-image test/capture/outer-area/textures/photo-carpet.jpg --landing-tile 1.07 --skirting 0.1 --inner-image test/capture/outer-area/textures/wall-cream.jpg --door-image test/capture/outer-area/textures/video-stairs-door.jpg --door-width 1.56 --door-height 2.1 --door-wall 3.6 --side-door right --side-door-image test/capture/outer-area/textures/scan-side-door.jpg --side-reach 0.85 --wall-image test/capture/outer-area/textures/scan-wall.jpg --wall-tile 3.5 2>&1 | tail -1
+# (--wall-left 1.5: on the evacuation plan a column and a solid wall fill everything between this flight and the long corridor.
+# The pier is that: its far face is the corridor's wall, where the corridor scan's torn copy of it was cleared above.)
+node pipeline/add-stairs.mjs "$O/h1.glb" "$O/h2.glb" --bottom "-2.8,-2.95;-1.3,-2.15" --run 2.0 --rise 1.0 --steps 7 --walls 3.5 --beyond 1.1 --beyond-right 0 --wall-left 1.5 --wall-right 0.1 --clear-left 1.6 --clear-right 0.25 --clear-front 0.5 --tread-image test/capture/outer-area/textures/photo-granite-tread.jpg --riser-image test/capture/outer-area/textures/photo-granite-riser.jpg --step-tile 0.6 --landing-image test/capture/outer-area/textures/photo-carpet.jpg --landing-tile 1.07 --skirting 0.1 --inner-image test/capture/outer-area/textures/wall-cream.jpg --door-image test/capture/outer-area/textures/video-stairs-door.jpg --door-width 1.56 --door-height 2.1 --door-wall 3.6 --side-door right --side-door-image test/capture/outer-area/textures/scan-side-door.jpg --side-reach 0.85 --wall-image test/capture/outer-area/textures/scan-wall.jpg --wall-tile 3.5 2>&1 | tail -1
 # the toilet corridor beyond the Gents door, which no scan reached: modelled in Blender from the walkthrough video (Ladies door,
 # network racks, shaft doors and sign, electrical panel, end wall with its grilled window) and merged in as it stands
 # the coffers are rebuilt in 3D: the shape of one, measured from the east-stairs scan where its photo (scan-coffer.jpg) was taken

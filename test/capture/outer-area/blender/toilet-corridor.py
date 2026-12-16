@@ -146,6 +146,13 @@ for y in (0.36, 0.49, 0.62, 0.75, 0.88): bar(GLASS_R0 + 0.02, GLASS_R1, RAIL_F -
 for k in range(5):
     r = GLASS_R0 + 0.04 + k * (GLASS_L - 0.08) / 4; bar(r - 0.02, r + 0.02, RAIL_F - 0.02, RAIL_F + 0.02, KERB_H, RAIL_Y - 0.05)
 
+# Long corridor, the wall on the west stairs' side, from the stairs' pier to its second door. build.sh clears the scan's torn
+# copy; here is the wall on the same line (0.08 m back from the pier's face, so the pier reads as the column the plan shows
+# there) and its first door, straightened from the scan (textures/make-corridor-door.py), where the scan has it.
+PASSAGE_F = -8.06
+wall(5.5, 9.9, PASSAGE_F)
+quad("scan-corridor-door.jpg", G(7.80, PASSAGE_F - 0.008, 0), G(6.50, PASSAGE_F - 0.008, 0), G(6.50, PASSAGE_F - 0.008, 2.28), G(7.80, PASSAGE_F - 0.008, 2.28))
+
 bpy.ops.wm.read_factory_settings(use_empty=True)
 for picture, (verts, faces, uvs) in parts.items():
     name = picture.rsplit(".", 1)[0]
