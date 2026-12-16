@@ -1,0 +1,37 @@
+{
+  "id": "auditorium",
+  "name": "Auditorium",
+  "subtitle": "Stage, front of the hall and 115 seats · 21 tagged places",
+  "collider": {
+    "url": "auditorium.glb",
+    "position": [
+      0,
+      0,
+      0
+    ],
+    "rotation": [
+      0,
+      0,
+      0
+    ],
+    "scale": 1,
+    "hiResUrl": "auditorium.glb",
+    "floorGloss": 0.34,
+    "glossMesh": "stage-floor",
+    "enclosed": true
+  },
+  "spawn": {
+    "position": [
+      0.3,
+      0,
+      1.35
+    ],
+    "yaw": 0
+  },
+  "eyeHeight": 1.6,
+  "credits": [
+    "Modelled in Blender from the team's 66 photographs of the room, Scaniverse captures (iPad, 15 and 16 Dec 2026) and the third-floor evacuation plan, IIT Bombay",
+    "Sizes and positions are measured from the captures and the plan; every surface wears a texture cut from the photographs; the room's light is computed and baked",
+    "Estimated, not measured: the number of seats in each row (115 in all, as on the plan), the ceiling height over the back rows, and the rear wall's layout. The steps up to the stage are as the stage capture shows them"
+  ]
+}

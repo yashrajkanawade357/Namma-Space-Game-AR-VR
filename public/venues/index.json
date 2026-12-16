@@ -9,6 +9,16 @@
       "id": "outer-area",
       "name": "Outer area",
       "subtitle": "Lobby, lifts, stairs and corridors outside the auditorium · 23 tagged places"
+    },
+    {
+      "id": "auditorium",
+      "name": "Auditorium",
+      "subtitle": "Stage, front of the hall and 115 seats · 21 tagged places"
+    },
+    {
+      "id": "auditorium-scan",
+      "name": "Auditorium (scans)",
+      "subtitle": "The model's clean shapes wearing the scans' own floors and walls · 21 tagged places"
     }
   ]
 }
