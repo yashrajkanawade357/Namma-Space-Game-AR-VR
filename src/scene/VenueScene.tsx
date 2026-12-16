@@ -179,6 +179,11 @@ export function VenueScene({ venue, onSlice }: { venue: VenueConfig; onSlice: (s
         physics.add(source, ...venueExtras(venue));
         const collider = buildCollider(physics, venue.cleanup);
         physics.remove(source);
+        // Parts kept only for walking and routing (a venue that shows scanned seats still collides with
+        // the clean modelled ones) are in the collision mesh now and are not drawn.
+        source.traverse((obj) => {
+          if (obj.userData.doorwayColliderOnly) obj.visible = false;
+        });
         // A polished floor mirrors the room; phones skip it, since it draws the scene twice.
         if (venue.collider.floorGloss && isBaked(venue) && !isTouchDevice()) {
           const haze = venue.collider.enclosed ? { color: SCAN_SKY, near: 1e5, far: 2e5 } : { color: SCAN_SKY, near: 7, far: 24 };

@@ -1,5 +1,5 @@
 // Put a modelled, lit venue together as one .glb.
-//   node assemble-lit.mjs <repo> <dir with manifest.json, <group>.bin, lm-<group>.jpg> <textures dir> <out.glb> [--groups=a,b] [--push=0.03]
+//   node assemble-lit.mjs <repo> <dir with manifest.json, <group>.bin, lm-<group>.jpg> <textures dir> <out.glb> [--groups=a,b] [--push=0.03] [--skins] [--collider-only=a,b] [--without=m1,m2]
 // Each surface keeps its own repeating picture (first set of texture coordinates) and, where the light was baked, a "light
 // picture" laid over it through the second set. glTF has no slot for baked light, so it rides in the occlusion slot; the viewer
 // (src/scene/VenueScene.tsx) reads it from there and multiplies it over the picture.
@@ -12,6 +12,12 @@ const only = option("groups")?.split(","), push = Number(option("push") ?? 0);
 // --skins: a group that has a skin-<group>.jpg (the scans' pictures laid onto it, blender/auditorium.py in "skin" mode) wears that one
 // picture, on the light picture's layout, in place of its textures and baked light.
 const skins = options.includes("--skins");
+// --collider-only=a,b: those groups are kept for walking and routing but not drawn (the viewer hides objects marked
+// doorwayColliderOnly), for a venue that shows something else in their place, such as the scans' own seats.
+const colliderOnly = option("collider-only")?.split(",") ?? [];
+// --without=m1,m2: surfaces of those materials are left out (the scan venue drops the modelled floor hatches, whose dark wood
+// would sit as patches on the scanned floor).
+const without = option("without")?.split(",") ?? [];
 const req = createRequire(path.join(repo, "package.json")); const imp = (m) => import(pathToFileURL(req.resolve(m)).href);
 const { NodeIO, Document } = await imp("@gltf-transform/core"); const { KHRMaterialsUnlit } = await imp("@gltf-transform/extensions");
 const man = JSON.parse(readFileSync(path.join(dir, "manifest.json"), "utf8"));
@@ -31,6 +37,7 @@ for (const g of man.groups) {
   const skinFile = path.join(dir, `skin-${g.name}.jpg`), skinned = skins && g.lit && existsSync(skinFile);
   const skin = skinned ? doc.createMaterial(`${g.name} (scan picture)`).setRoughnessFactor(1).setMetallicFactor(0).setDoubleSided(true).setBaseColorTexture(picture(skinFile)) : null;
   for (const p of g.prims) {
+    if (without.includes(p.material)) continue;
     if (skinned && !man.materials[p.material].glow) {
       mesh.addPrimitive(doc.createPrimitive().setAttribute("POSITION", pos).setAttribute("NORMAL", nor).setAttribute("TEXCOORD_0", uv1).setMaterial(skin)
         .setIndices(doc.createAccessor(g.name + "-" + p.material + "-indices").setType("SCALAR").setArray(idx.slice(p.start, p.start + p.count)).setBuffer(buffer)));
@@ -44,7 +51,8 @@ for (const g of man.groups) {
     if (lit) prim.setAttribute("TEXCOORD_1", uv1);
     mesh.addPrimitive(prim); surfaces += p.count / 3;
   }
-  scene.addChild(doc.createNode(g.name).setMesh(mesh));
+  const node = doc.createNode(g.name).setMesh(mesh); if (colliderOnly.includes(g.name)) node.setExtras({ doorwayColliderOnly: true });
+  scene.addChild(node);
 }
 await new NodeIO().registerExtensions([KHRMaterialsUnlit]).write(out, doc);
 console.log(`${out}: ${scene.listChildren().length} groups, ${surfaces} triangles, ${pictures.size} pictures`);

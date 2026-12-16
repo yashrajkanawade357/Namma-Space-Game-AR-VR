@@ -139,6 +139,7 @@ def ribbon(g, mat, pts, y0, y1, thick=0.02):
         g.poly(mat, [(ax - nx * thick, y0, az - nz * thick), (bx - nx * thick, y0, bz - nz * thick), (bx - nx * thick, y1, bz - nz * thick), (ax - nx * thick, y1, az - nz * thick)], uvs=uv, toward=(ax - nx, y0, az - nz))
 
 SF = Group("stage-floor", 2048); SB = Group("stage-base", 1024); SS = Group("stage-walls", 1024); SC = Group("stage-ceiling", 1024); SP = Group("stage-things", 1024, smooth=True)   # stage-floor: only the polished top, one flat sheet
+SQ = Group("stage-fittings", 1024, smooth=True)                         # the things on stage that the scans caught as well: the scan venue shows the scans' own in their place
 LT = Group("lights", 512, smooth=True); MF = Group("middle-floor", 1024); HA = Group("hall", 1024); MP = Group("middle-things", 1024, smooth=True)
 SE = Group("seats", 1024, smooth=True)
 GL = Group("glow", 0)
@@ -186,7 +187,7 @@ box(SC, "cream", -SW, SW, 2.8, YC, ZP - 0.25, ZP, skip="t")                     
 # ---- stage: the things on it ------------------------------------------------------------------------------------------------------------
 # Riser: two plywood boxes end to end against the back wall, 2.4 m by 1.2 m and 0.31 m high together; the maker's print is on the ends.
 RX0, RX1, RZ0, RZ1, RH = -1.6, 0.8, -5.4, -4.2, 0.31
-for (x0, x1, ends) in ((RX0, -0.4, {"w": "riser_end"}), (-0.4, RX1, {"e": "riser_end"})): box(SP, "plywood", x0, x1, YS, YS + RH, RZ0, RZ1, skip="b", mats=ends)
+for (x0, x1, ends) in ((RX0, -0.4, {"w": "riser_end"}), (-0.4, RX1, {"e": "riser_end"})): box(SQ, "plywood", x0, x1, YS, YS + RH, RZ0, RZ1, skip="b", mats=ends)
 def side_panel(x, z, deg):
     """A navy fabric flat hung from a ceiling track on a pivot, standing just clear of the floor."""
     SP.push(T(x, 0, z) @ R("Y", deg)); w, y0, y1 = 0.59, YS + 0.045, YC - 0.07
@@ -197,33 +198,33 @@ for x, deg in ((PANEL_X[0], 38), (PANEL_X[1], -38)):          # each flat is tur
     box(SP, "blackmetal", x - 0.025, x + 0.025, YC - 0.035, YC, -5.2, -1.5, skip="t")                           # the track
 def folds(x0, x1, z, depth, pitch, n=10):
     k = max(2, int(abs(x1 - x0) / pitch * n)); return [(x0 + (x1 - x0) * i / k, z + depth * math.sin(2 * math.pi * (x0 + (x1 - x0) * i / k) / pitch) + 0.3 * depth * math.sin(7.1 * (x0 + (x1 - x0) * i / k))) for i in range(k + 1)]
-ribbon(SP, "velvet", folds(-SW + 0.02, -3.82, ZP - 0.13, 0.065, 0.17), YS + 0.01, 2.8); ribbon(SP, "velvet", folds(3.82, SW - 0.02, ZP - 0.13, 0.065, 0.17), YS + 0.01, 2.8)   # curtains, drawn back
+ribbon(SQ, "velvet", folds(-SW + 0.02, -3.82, ZP - 0.13, 0.065, 0.17), YS + 0.01, 2.8); ribbon(SQ, "velvet", folds(3.82, SW - 0.02, ZP - 0.13, 0.065, 0.17), YS + 0.01, 2.8)   # curtains, drawn back
 ribbon(SP, "velvet", folds(-SW, SW, ZP + 0.05, 0.028, 0.21, 8), 2.55, 2.82)                                     # the pelmet across the opening
 def monitor(x, z, deg=0):
     """Floor monitor speaker: a black wedge, its sloped grille facing the performers."""
-    SP.push(T(x, YS, z) @ R("Y", deg)); prof = [(0.23, 0.0), (-0.21, 0.0), (-0.235, 0.03), (-0.235, 0.09), (0.03, 0.365), (0.19, 0.365), (0.23, 0.32)]
-    soft_prism(SP, "black", prof, -0.34, 0.34, (0.06, 0.035), {3: "grille"}, frame=True)                                                          # the cabinet: its cheeks draw in at each end, framing the grille
-    box(SP, "grille", -0.2, 0.2, 0.265, 0.295, 0.231, 0.235, skip="n"); box(SP, "blackmetal", -0.13, 0.13, 0.03, 0.10, 0.231, 0.236, skip="n")      # rear vent strip and socket panel
-    for sx in (-0.2, 0.2): box(SP, "blackmetal", sx - 0.012, sx + 0.012, 0.11, 0.24, 0.231, 0.24, skip="n")                                         # the two ribbed grips
-    for sx in (-0.26, 0.26): cyl(SP, "blackmetal", (sx, -0.002, 0.15), 0.02, 0.012, 8); cyl(SP, "blackmetal", (sx, -0.002, -0.15), 0.02, 0.012, 8)   # rubber feet
-    box(SP, "red", -0.085, -0.07, 0.07, 0.08, 0.236, 0.238, skip="n")
-    SP.poly("steel", [(-0.035, 0.2164, -0.1168), (0.035, 0.2164, -0.1168), (0.035, 0.2452, -0.089), (-0.035, 0.2452, -0.089)], toward=(0, 2, -2)); SP.pop()   # the maker's badge on the grille
+    SQ.push(T(x, YS, z) @ R("Y", deg)); prof = [(0.23, 0.0), (-0.21, 0.0), (-0.235, 0.03), (-0.235, 0.09), (0.03, 0.365), (0.19, 0.365), (0.23, 0.32)]
+    soft_prism(SQ, "black", prof, -0.34, 0.34, (0.06, 0.035), {3: "grille"}, frame=True)                                                          # the cabinet: its cheeks draw in at each end, framing the grille
+    box(SQ, "grille", -0.2, 0.2, 0.265, 0.295, 0.231, 0.235, skip="n"); box(SQ, "blackmetal", -0.13, 0.13, 0.03, 0.10, 0.231, 0.236, skip="n")      # rear vent strip and socket panel
+    for sx in (-0.2, 0.2): box(SQ, "blackmetal", sx - 0.012, sx + 0.012, 0.11, 0.24, 0.231, 0.24, skip="n")                                         # the two ribbed grips
+    for sx in (-0.26, 0.26): cyl(SQ, "blackmetal", (sx, -0.002, 0.15), 0.02, 0.012, 8); cyl(SQ, "blackmetal", (sx, -0.002, -0.15), 0.02, 0.012, 8)   # rubber feet
+    box(SQ, "red", -0.085, -0.07, 0.07, 0.08, 0.236, 0.238, skip="n")
+    SQ.poly("steel", [(-0.035, 0.2164, -0.1168), (0.035, 0.2164, -0.1168), (0.035, 0.2452, -0.089), (-0.035, 0.2452, -0.089)], toward=(0, 2, -2)); SQ.pop()   # the maker's badge on the grille
 MONITORS = (-2.6, -1.2, 1.2, 2.8)
 for x in MONITORS: monitor(x, -0.5)
 def extinguisher(g, x, y, z):
     cyl(g, "ext_label", (x, y, z), 0.072, 0.40, 24, wrap=True, caps="b", capmat="black"); cyl(g, "red", (x, y + 0.40, z), 0.072, 0.05, 24, r2=0.026, caps="")
     cyl(g, "blackmetal", (x, y + 0.45, z), 0.024, 0.055, 10); box(g, "blackmetal", x - 0.02, x + 0.10, y + 0.505, y + 0.52, z - 0.012, z + 0.012)
     path(g, "black", [(x - 0.02, y + 0.48, z), (x - 0.075, y + 0.47, z + 0.02), (x - 0.095, y + 0.38, z + 0.03), (x - 0.092, y + 0.12, z + 0.03)], 0.011)
-extinguisher(SP, 3.2, YS + 0.03, ZB + 0.11); wall_s(SP, "fire_sign", ZB + 0.004, 3.1, 3.3, 2.0, 2.2)
-extinguisher(SP, -SW + 0.10, YS + 0.62, -5.2); wall_e(SP, "fire_sign", -SW + 0.004, -5.3, -5.1, 2.1, 2.3)
-box(SP, "white", 1.55, 2.15, 0.97, 1.23, ZB, ZB + 0.10, skip="n"); wall_s(SP, "grey", ZB + 0.101, 1.58, 2.12, 1.0, 1.2)     # the open distribution board
-box(SP, "white", 2.15, 2.165, 0.97, 1.23, ZB + 0.08, ZB + 0.34); box(SP, "white", 1.25, 1.55, 1.17, 1.21, ZB, ZB + 0.05, skip="n")
+extinguisher(SQ, 3.2, YS + 0.03, ZB + 0.11); wall_s(SQ, "fire_sign", ZB + 0.004, 3.1, 3.3, 2.0, 2.2)
+extinguisher(SQ, -SW + 0.10, YS + 0.62, -5.2); wall_e(SQ, "fire_sign", -SW + 0.004, -5.3, -5.1, 2.1, 2.3)
+box(SQ, "white", 1.55, 2.15, 0.97, 1.23, ZB, ZB + 0.10, skip="n"); wall_s(SQ, "grey", ZB + 0.101, 1.58, 2.12, 1.0, 1.2)     # the open distribution board
+box(SQ, "white", 2.15, 2.165, 0.97, 1.23, ZB + 0.08, ZB + 0.34); box(SQ, "white", 1.25, 1.55, 1.17, 1.21, ZB, ZB + 0.05, skip="n")
 # small kit left on the stage's front edge
-box(SP, "blackmetal", -2.15, -1.67, YS, YS + 0.045, -0.36, -0.10, skip="b"); box(SP, "blackmetal", 0.35, 0.79, YS, YS + 0.044, -0.34, -0.12, skip="b")
-box(SP, "white", -0.62, -0.50, YS, YS + 0.06, -0.20, -0.12, skip="b"); cyl(SP, "puck", (-0.95, YS, -0.17), 0.09, 0.022, 20, r2=0.07)
+box(SQ, "blackmetal", -2.15, -1.67, YS, YS + 0.045, -0.36, -0.10, skip="b"); box(SQ, "blackmetal", 0.35, 0.79, YS, YS + 0.044, -0.34, -0.12, skip="b")
+box(SQ, "white", -0.62, -0.50, YS, YS + 0.06, -0.20, -0.12, skip="b"); cyl(SQ, "puck", (-0.95, YS, -0.17), 0.09, 0.022, 20, r2=0.07)
 for pts in ([(-1.2, -0.27), (-1.05, -0.16), (-0.8, -0.10), (-0.56, -0.12)], [(-2.6, -0.27), (-2.45, -0.14), (-2.2, -0.09), (-1.9, -0.10)],
             [(1.2, -0.27), (1.0, -0.14), (0.8, -0.16), (0.79, -0.22)], [(2.8, -0.27), (2.6, -0.12), (1.9, -0.08), (1.5, -0.2)]):
-    path(SP, "black", [(x, YS + 0.007, z) for x, z in pts], 0.006)
+    path(SQ, "black", [(x, YS + 0.007, z) for x, z in pts], 0.006)
 def line_array(x, deg):
     """The house speakers: two black cabinets hung one under the other at each corner of the stage opening."""
     SP.push(T(x, 0, -0.45) @ R("Y", deg))
@@ -435,6 +436,10 @@ if QUALITY == "skin":
         size, lift, reach = SKIN[name]; own = colour(ob, size)[..., :3]
         light = np.load(os.path.join(OUT, f"lm-{name}.npy")).astype(np.float32)[::-1]; f = size // light.shape[0]
         light = np.kron(light, np.ones((f, f, 1), np.float32)) if f > 1 else light[::light.shape[0] // size, ::light.shape[0] // size]
+        # Where a hidden model object stood against this surface (the power board, a sign), its baked light is a black patch: in
+        # the scan venue that object is not drawn, so those patches take the light around them.
+        lum = light.mean(axis=2); lit = (own.sum(axis=2) > 0) & (lum > 0.02); around = spread(light, lit, size); shaded = (own.sum(axis=2) > 0) & (lum < 0.5 * around.mean(axis=2))
+        light = np.where(shaded[..., None], around, light)
         out = own * light * 1.37; found = 0.0
         if lift:
             scan = colour(ob, size, scans, (lift, reach)); hit = scan[..., 3] > 0.5
