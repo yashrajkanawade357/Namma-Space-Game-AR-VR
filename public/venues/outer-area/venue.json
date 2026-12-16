@@ -1,0 +1,92 @@
+{
+  "id": "outer-area",
+  "name": "Outer area",
+  "subtitle": "Lobby, lifts, stairs and corridors outside the auditorium · 23 tagged places",
+  "collider": {
+    "url": "outer-area.glb",
+    "position": [
+      0,
+      0,
+      0
+    ],
+    "rotation": [
+      0,
+      0,
+      0
+    ],
+    "scale": 1,
+    "hiResUrl": "outer-area.glb",
+    "floorGloss": 0.62
+  },
+  "spawn": {
+    "position": [
+      -4.6,
+      0,
+      2.2
+    ],
+    "yaw": -30
+  },
+  "eyeHeight": 1.6,
+  "credits": [
+    "Eight Scaniverse captures (iPad) joined by landmarks, a walkthrough video and the floor's evacuation plan, IIT Bombay, 15 Dec 2026",
+    "Rebuilt, with textures cut from the scans: the floor and the ceilings, the reception desk's panels and top, the canopy and curved wall above the side counter, both stair flights, the wall behind the bins and extinguisher, and plain walls closing gaps by the lift wall",
+    "Lobby depth, the lift wall's place and the corridors' directions taken from the building's third-floor evacuation plan"
+  ],
+  "walkableFloor": [
+    {
+      "position": [
+        -1.95,
+        -0.05,
+        3.3
+      ],
+      "size": [
+        9.1,
+        3.0
+      ]
+    },
+    {
+      "position": [
+        -9.4,
+        -0.05,
+        1.0
+      ],
+      "size": [
+        3.6,
+        2.4
+      ]
+    },
+    {
+      "position": [
+        -2.47,
+        -0.05,
+        -10.59
+      ],
+      "size": [
+        1.8,
+        1.2
+      ]
+    },
+    {
+      "position": [
+        -2.6,
+        -0.05,
+        5.6
+      ],
+      "size": [
+        7.8,
+        2.6
+      ]
+    },
+    {
+      "position": [
+        1.5,
+        -0.05,
+        6.5
+      ],
+      "size": [
+        2.6,
+        2.4
+      ]
+    }
+  ]
+}

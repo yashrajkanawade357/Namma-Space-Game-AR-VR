@@ -69,6 +69,11 @@ export interface VenueConfig {
      * already in it; "lit" shades the mesh with scene lights.
      */
     shading?: "baked" | "lit";
+    /**
+     * Polished floor: how mirror-like the scan's rebuilt floor is at a glancing angle, 0 to 1 (polished
+     * tile is about 0.5). Needs the `backdrop-floor` mesh that pipeline/fill-holes.mjs lays; off when unset.
+     */
+    floorGloss?: number;
     position?: Vec3;
     rotation?: Vec3;
     scale?: number;

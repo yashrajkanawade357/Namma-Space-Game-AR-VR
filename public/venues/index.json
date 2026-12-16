@@ -1,5 +1,14 @@
 {
   "venues": [
-    { "id": "friend-living-room", "name": "Friend’s living room", "subtitle": "Living and dining areas connected to the bedroom · 24 tagged places" }
+    {
+      "id": "friend-living-room",
+      "name": "Friend’s living room",
+      "subtitle": "Living and dining areas connected to the bedroom · 24 tagged places"
+    },
+    {
+      "id": "outer-area",
+      "name": "Outer area",
+      "subtitle": "Lobby, lifts, stairs and corridors outside the auditorium · 23 tagged places"
+    }
   ]
 }

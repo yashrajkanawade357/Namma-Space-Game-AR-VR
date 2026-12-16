@@ -5,6 +5,7 @@ import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { PLYLoader } from "three/examples/jsm/loaders/PLYLoader.js";
 import { SparkRenderer, SplatMesh } from "@sparkjsdev/spark";
 import { isTouchDevice, useApp } from "../store";
+import { polishFloor } from "./polishedFloor";
 import type { Vec3, VenueConfig } from "../venue/types";
 import { buildCollider, sliceCollider, type FloorSlice } from "./collider";
 import { venueExtras } from "./venueExtras";
@@ -150,6 +151,8 @@ export function VenueScene({ venue, onSlice }: { venue: VenueConfig; onSlice: (s
         physics.add(source, ...venueExtras(venue));
         const collider = buildCollider(physics, venue.cleanup);
         physics.remove(source);
+        // A polished floor mirrors the room; phones skip it, since it draws the scene twice.
+        if (venue.collider.floorGloss && isBaked(venue) && !isTouchDevice()) polishFloor(source, venue.collider.floorGloss, { color: SCAN_SKY, near: 7, far: 24 });
         progress.mesh = 1;
         if (cancelled) return;
 

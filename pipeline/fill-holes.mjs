@@ -90,6 +90,26 @@ const ceilingZoneAt = (x, z) => CEILING_ZONES.find(([x0, z0, x1, z1]) => x >= Ma
  */
 const PLAIN_WALLS = args.includes("--plain-walls");
 /**
+ * --floor-image / --ceiling-image: a picture for the backdrop floor and ceiling instead of a flat colour, repeated every
+ * --floor-tile "w,d" / --ceiling-tile "w,d" metres. Cut it from the scan itself (a clean stretch of scanned floor, the scanned
+ * ceiling seen from below), so the filler carries the same tiles, joints and light as the scanned surface next to it.
+ */
+const imageOpt = (name) => (args.includes(`--${name}`) ? args[args.indexOf(`--${name}`) + 1] : null);
+const tileOpt = (name, fallback) => (args.includes(`--${name}`) ? args[args.indexOf(`--${name}`) + 1].split(",").map(Number) : fallback);
+const FLOOR_IMAGE = imageOpt("floor-image"), CEILING_IMAGE = imageOpt("ceiling-image");
+const FLOOR_TILE = tileOpt("floor-tile", [1.6, 1.6]), CEILING_TILE = tileOpt("ceiling-tile", [8, 8]);
+// --ceiling-turn deg --ceiling-origin "x,z": the ceiling picture as seen from below, standing at the origin and facing
+// `deg` (0 = +x, 90 = +z): the picture's top is ahead, its centre is at the origin, and it repeats from there. For a
+// picture cut from a scanned ceiling whose grid does not run along the axes (coffers, tile grids), so that the repeats
+// fall where the real ones are. Without it the picture is laid along the axes as seen from above.
+const CEILING_TURN = args.includes("--ceiling-turn") ? (Number(args[args.indexOf("--ceiling-turn") + 1]) * Math.PI) / 180 : null;
+const CEILING_ORIGIN = args.includes("--ceiling-origin") ? args[args.indexOf("--ceiling-origin") + 1].split(",").map(Number) : [0, 0];
+// --floor-turn deg --floor-origin "x,z": the same for the floor picture, as seen from above, standing at the origin and
+// facing `deg`. With the ceiling's turn and origin, a floor picture twice the ceiling picture's size lines up with it
+// (tile joints along the building, light pools under the lights).
+const FLOOR_TURN = args.includes("--floor-turn") ? (Number(args[args.indexOf("--floor-turn") + 1]) * Math.PI) / 180 : null;
+const FLOOR_ORIGIN = args.includes("--floor-origin") ? args[args.indexOf("--floor-origin") + 1].split(",").map(Number) : [0, 0];
+/**
  * How far outside the scan the backdrop walls stand: --shell-margin in 20 cm cells (default 2), and
  * --shell-smooth, how far (metres, default 0.25) their outline may be straightened. The defaults suit
  * venues with slanted walls. Where walls run along the grid, "--shell-margin 0 --shell-smooth 0.05" puts
@@ -99,6 +119,10 @@ const PLAIN_WALLS = args.includes("--plain-walls");
 const SHELL_MARGIN = flag("shell-margin", 2);
 /** How far under the scanned floor the backdrop floor lies (metres). Less shows less of a step through a floor gap. */
 const SHELL_FLOOR_DEPTH = flag("shell-floor-depth", 0.08);
+// --flat-floor: lay the backdrop floor as one level sheet instead of following each cell's scanned floor height
+// (no deep floors either: a low ghost copy of the floor in a scan would otherwise become a pit)
+// (for use with drop-floor.mjs, which then removes the scanned floor above it)
+const FLAT_FLOOR = args.includes("--flat-floor");
 /**
  * --panel "x0,z0,x1,z1,y0,y1[,r,g,b];...": flat filler panels for surfaces the scan got so badly that
  * they were cut out (clean-mesh --cut): a wall from (x0, z0) to (x1, z1) between heights y0 and y1, or,
@@ -182,6 +206,9 @@ const filledFlat = [];
 const flatFill = { P: [], C: [], I: [] };
 let scanNodeForFill = null;
 const shellSources = [];
+// Rebuilt parts (a counter top from add-counter.mjs, a flight from add-stairs.mjs) have colours but no texture.
+// They are not repaired, but the space they stand in is part of the venue, so the backdrop must not wall it off.
+const rebuiltTris = [];
 
 for (const mesh of doc.getRoot().listMeshes()) {
   for (const prim of [...mesh.listPrimitives()]) {
@@ -189,6 +216,13 @@ for (const mesh of doc.getRoot().listMeshes()) {
     const pos = prim.getAttribute("POSITION");
     const uv = prim.getAttribute("TEXCOORD_0");
     const texture = prim.getMaterial()?.getBaseColorTexture();
+    if (indices && pos && (!uv || !texture)) {
+      const id = indices.getArray(), a = [0, 0, 0], b = [0, 0, 0], c = [0, 0, 0];
+      for (let t = 0; t < id.length; t += 3) {
+        pos.getElement(id[t], a); pos.getElement(id[t + 1], b); pos.getElement(id[t + 2], c);
+        rebuiltTris.push({ a: [...a], b: [...b], c: [...c], cy: (a[1] + b[1] + c[1]) / 3 });
+      }
+    }
     if (!indices || !pos || !uv || !texture) continue;
     const idx = indices.getArray();
     const P = (i) => pos.getElement(i, [0, 0, 0]);
@@ -544,6 +578,15 @@ function buildShell(sources) {
   for (const t of tris) for (const p of [t.a, t.b, t.c]) {
     minX = Math.min(minX, p[0]); maxX = Math.max(maxX, p[0]); minZ = Math.min(minZ, p[2]); maxZ = Math.max(maxZ, p[2]);
   }
+  // Floor patches in venue.json may reach beyond the scan (a corridor modelled separately): the plan must cover them too.
+  // (Assumes the venue places the scan without turning it, as every venue so far does.)
+  if (venuePath) {
+    const venue = JSON.parse(readFileSync(venuePath, "utf8")), at = venue.collider?.position ?? [0, 0, 0], k = venue.collider?.scale ?? 1;
+    for (const p of venue.walkableFloor ? [].concat(venue.walkableFloor) : []) {
+      minX = Math.min(minX, (p.position[0] - p.size[0] / 2 - at[0]) / k); maxX = Math.max(maxX, (p.position[0] + p.size[0] / 2 - at[0]) / k);
+      minZ = Math.min(minZ, (p.position[2] - p.size[1] / 2 - at[2]) / k); maxZ = Math.max(maxZ, (p.position[2] + p.size[1] / 2 - at[2]) / k);
+    }
+  }
   minX -= 1.5; minZ -= 1.5; maxX += 1.5; maxZ += 1.5;
   const W = Math.ceil((maxX - minX) / CELL), H = Math.ceil((maxZ - minZ) / CELL);
   const seen = new Uint8Array(W * H);
@@ -563,6 +606,7 @@ function buildShell(sources) {
       }
   };
   for (const t of tris) if (t.cy > floor - 4 && t.cy < floor + 4) paint(t);
+  for (const t of rebuiltTris) paint(t);
   // Floor patches from venue.json (venue coordinates → this file's coordinates) count as scanned floor.
   if (venuePath) {
     const venue = JSON.parse(readFileSync(venuePath, "utf8"));
@@ -614,6 +658,23 @@ function buildShell(sources) {
   // Floor and walls are solid (you can't fall through a floor gap or walk out through a wall gap);
   // the ceiling is for looks only.
   const solid = { P: [], C: [], I: [] }, lid = { P: [], C: [], I: [] };
+  const floorPic = { P: [], U: [], I: [] }, ceilingPic = { P: [], U: [], I: [] };
+  if (CEILING_TURN !== null) {
+    // seen from below, facing (cos, sin): right is (sin, -cos); glTF's v runs down the picture
+    const c = Math.cos(CEILING_TURN), sn = Math.sin(CEILING_TURN), [ox, oz] = CEILING_ORIGIN;
+    ceilingPic.uv = (p) => [((p[0] - ox) * sn - (p[2] - oz) * c) / CEILING_TILE[0] + 0.5, 0.5 - ((p[0] - ox) * c + (p[2] - oz) * sn) / CEILING_TILE[1]];
+  }
+  if (FLOOR_TURN !== null) {
+    // seen from above, facing (cos, sin): right is (-sin, cos)
+    const c = Math.cos(FLOOR_TURN), sn = Math.sin(FLOOR_TURN), [ox, oz] = FLOOR_ORIGIN;
+    floorPic.uv = (p) => [(-(p[0] - ox) * sn + (p[2] - oz) * c) / FLOOR_TILE[0] + 0.5, 0.5 - ((p[0] - ox) * c + (p[2] - oz) * sn) / FLOOR_TILE[1]];
+  }
+  const pquad = (into, tile, p0, p1, p2, p3) => {
+    const base = into.P.length / 3;
+    into.P.push(...p0, ...p1, ...p2, ...p3);
+    for (const p of [p0, p1, p2, p3]) into.U.push(...(into.uv ? into.uv(p) : [p[0] / tile[0], p[2] / tile[1]]));
+    into.I.push(base, base + 1, base + 2, base, base + 2, base + 3);
+  };
   // One colour per corner, looked up where the corner is, so neighbouring pieces share colours along
   // their edges and blend into each other instead of meeting at a hard seam.
   const quad = (into, p0, p1, p2, p3, c0, c1 = c0, c2 = c1, c3 = c0) => {
@@ -630,6 +691,7 @@ function buildShell(sources) {
     return v;
   };
   let cells = 0, wallEdges = 0, top = -Infinity;
+  const floorY = new Float32Array(W * H).fill(NaN);
   for (let i = 0; i < W * H; i++) if (plan[i] && Number.isFinite(hi[i])) top = Math.max(top, Math.min(hi[i], floor + 4));
   const roof = Math.max(ceiling + 0.06, Math.min(top + 0.05, floor + 4));
   for (let z = 1; z < H - 1; z++) for (let x = 1; x < W - 1; x++) {
@@ -643,12 +705,31 @@ function buildShell(sources) {
     const own = lo[o];
     const isDeep = (i) => Number.isFinite(lo[i]) && lo[i] < floor - 0.3;
     const deep = isDeep(o) && [-1, 1, -W, W, -W - 1, -W + 1, W - 1, W + 1].filter((d) => isDeep(o + d)).length >= 5;
-    const fy = deep ? own - 0.05 : Math.max(floor - 0.25, Math.min(floor - SHELL_FLOOR_DEPTH, Number.isFinite(own) ? own - Math.min(0.05, SHELL_FLOOR_DEPTH) : Infinity));
+    const fy = FLAT_FLOOR ? floor - SHELL_FLOOR_DEPTH : deep ? own - 0.05 : Math.max(floor - 0.25, Math.min(floor - SHELL_FLOOR_DEPTH, Number.isFinite(own) ? own - Math.min(0.05, SHELL_FLOOR_DEPTH) : Infinity));
     const cy = ceilingZoneAt(X(x + 0.5), Z(z + 0.5)) ?? (FLAT_CEILING ? ceiling + 0.12 : Math.max(ceiling + 0.06, Number.isFinite(high) ? Math.min(high + 0.05, roof) : -Infinity));
     // Wound to face up, so it is walkable floor to the routing as well.
     const f = (xx, zz) => colAt("floor", X(xx), Z(zz), floorCol), c = (xx, zz) => colAt("ceil", X(xx), Z(zz), ceilCol);
-    quad(solid, [X(x), fy, Z(z)], [X(x), fy, Z(z + 1)], [X(x + 1), fy, Z(z + 1)], [X(x + 1), fy, Z(z)], f(x, z), f(x, z + 1), f(x + 1, z + 1), f(x + 1, z));
-    quad(lid, [X(x), cy, Z(z)], [X(x + 1), cy, Z(z)], [X(x + 1), cy, Z(z + 1)], [X(x), cy, Z(z + 1)], c(x, z), c(x + 1, z), c(x + 1, z + 1), c(x, z + 1));
+    if (FLOOR_IMAGE) pquad(floorPic, FLOOR_TILE, [X(x), fy, Z(z)], [X(x), fy, Z(z + 1)], [X(x + 1), fy, Z(z + 1)], [X(x + 1), fy, Z(z)]);
+    else quad(solid, [X(x), fy, Z(z)], [X(x), fy, Z(z + 1)], [X(x + 1), fy, Z(z + 1)], [X(x + 1), fy, Z(z)], f(x, z), f(x, z + 1), f(x + 1, z + 1), f(x + 1, z));
+    floorY[o] = fy;
+    if (CEILING_IMAGE) pquad(ceilingPic, CEILING_TILE, [X(x), cy, Z(z)], [X(x + 1), cy, Z(z)], [X(x + 1), cy, Z(z + 1)], [X(x), cy, Z(z + 1)]);
+    else quad(lid, [X(x), cy, Z(z)], [X(x + 1), cy, Z(z)], [X(x + 1), cy, Z(z + 1)], [X(x), cy, Z(z + 1)], c(x, z), c(x + 1, z), c(x + 1, z + 1), c(x, z + 1));
+  }
+  // Risers: where two neighbouring floor cells sit at different heights, close the step between them,
+  // so the background doesn't show through as a zigzag slit along the edge of the scanned floor.
+  for (let z = 1; z < H - 1; z++) for (let x = 1; x < W - 1; x++) {
+    const o = z * W + x, a = floorY[o];
+    if (Number.isNaN(a)) continue;
+    const f = (xx, zz) => colAt("floor", X(xx), Z(zz), floorCol);
+    const b = floorY[o + 1], c = floorY[o + W];
+    if (!Number.isNaN(b) && Math.abs(a - b) > 0.002) {
+      const p = [[X(x + 1), a, Z(z)], [X(x + 1), a, Z(z + 1)], [X(x + 1), b, Z(z + 1)], [X(x + 1), b, Z(z)]];
+      quad(solid, ...p, f(x + 1, z), f(x + 1, z + 1)); quad(solid, ...[...p].reverse(), f(x + 1, z), f(x + 1, z + 1));
+    }
+    if (!Number.isNaN(c) && Math.abs(a - c) > 0.002) {
+      const p = [[X(x), a, Z(z + 1)], [X(x + 1), a, Z(z + 1)], [X(x + 1), c, Z(z + 1)], [X(x), c, Z(z + 1)]];
+      quad(solid, ...p, f(x, z + 1), f(x + 1, z + 1)); quad(solid, ...[...p].reverse(), f(x, z + 1), f(x + 1, z + 1));
+    }
   }
   const TILE = floor + 1.05;
   const base = Math.min(floor - 0.08, ...Array.from(lo).filter(Number.isFinite).map((v) => v - 0.05));
@@ -754,7 +835,24 @@ function buildShell(sources) {
   };
   // keepInCollider: cleanup zones in venue.json must not delete the filler floor.
   addNode("backdrop-floor-walls", solid, { keepInCollider: true });
-  addNode("backdrop-ceiling", lid, { doorwayVisualOnly: true });
+  if (lid.P.length) addNode("backdrop-ceiling", lid, { doorwayVisualOnly: true });
+  const addPicture = (name, part, file, extras) => {
+    if (!part.P.length) return;
+    const texture = doc.createTexture(name).setImage(readFileSync(file)).setMimeType(file.toLowerCase().endsWith(".png") ? "image/png" : "image/jpeg");
+    const prim = doc
+      .createPrimitive()
+      .setAttribute("POSITION", doc.createAccessor().setType("VEC3").setArray(new Float32Array(part.P)).setBuffer(buffer))
+      .setAttribute("TEXCOORD_0", doc.createAccessor().setType("VEC2").setArray(new Float32Array(part.U)).setBuffer(buffer))
+      .setIndices(doc.createAccessor().setType("SCALAR").setArray(new Uint32Array(part.I)).setBuffer(buffer))
+      .setMaterial(doc.createMaterial(name).setBaseColorTexture(texture).setMetallicFactor(0).setRoughnessFactor(1).setDoubleSided(true));
+    const node = doc.createNode(name).setMesh(doc.createMesh(name).addPrimitive(prim)).setExtras(extras);
+    const parent = scanNode?.getParentNode();
+    if (parent) parent.addChild(node);
+    else (doc.getRoot().getDefaultScene() ?? doc.getRoot().listScenes()[0]).addChild(node);
+    if (scanNode) node.setMatrix(scanNode.getMatrix());
+  };
+  addPicture("backdrop-floor", floorPic, FLOOR_IMAGE, { keepInCollider: true });
+  addPicture("backdrop-ceiling", ceilingPic, CEILING_IMAGE, { doorwayVisualOnly: true });
   return `${(cells * CELL * CELL).toFixed(0)} m² of floor and ceiling, ${wallEdges} wall segments, floor y ${floor.toFixed(2)}, ceiling y ${ceiling.toFixed(2)}`;
 }
 
