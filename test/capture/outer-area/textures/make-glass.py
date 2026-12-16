@@ -13,7 +13,7 @@
 #      strip), and each row is slid sideways so that the mullion stands upright; where a mullion of one band has one close by in the band
 #      under it, they are taken for the same mullion and brought into line;
 #   3. holes are filled from the view beside them and softened, and the picture is cut to the glass (bottom frame to the top
-#      of the top strip).
+#      of the top strip), with the top panes drawn 0.25 m taller.
 import sys
 import numpy as np
 from PIL import Image, ImageDraw
@@ -107,7 +107,13 @@ done = filled * (1 - edge) + soft * edge
 x0, x1 = int(min(targets["lower"]) - k(9)), int(max(targets["lower"]) + k(9))
 y0, y1 = TOP + k(6), int(B + k(11))
 print("cut: columns", round(x0 / K), "to", round(x1 / K), "rows", round(y0 / K), "to", round(y1 / K), "(of 900)")
-Image.fromarray(np.clip(done[y0:y1, x0:x1], 0, 255).astype(np.uint8)).resize((2048, 1024), Image.LANCZOS).save("scan-glass.jpg", quality=92)
+# The scan has the top panes only to 2.55 m; above that it is a dark smear of ceiling. The video shows the glass going on up to
+# a white band under the slab. So the panes above the transom are drawn 0.25 m taller (a fifth), which leaves the transom,
+# the railing and everything under them at their true heights.
+glass = np.clip(done[y0:y1, x0:x1], 0, 255).astype(np.uint8); split = int(T) - y0; more = k(0.25 * 300)
+upper = np.asarray(Image.fromarray(glass[:split]).resize((glass.shape[1], split + more), Image.LANCZOS))
+glass = np.concatenate([upper, glass[split:]])
+Image.fromarray(np.clip(glass, 0, 255).astype(np.uint8)).resize((2048, 1024), Image.LANCZOS).save("scan-glass.jpg", quality=92)
 
 if len(sys.argv) > 1:                                        # what was followed, drawn on the raw picture and on the result
     a = Image.fromarray(raw.astype(np.uint8)); d = ImageDraw.Draw(a)

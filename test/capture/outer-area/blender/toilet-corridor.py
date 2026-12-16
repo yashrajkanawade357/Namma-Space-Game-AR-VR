@@ -55,17 +55,24 @@ for i in range(-1, 4):            # from the beam line at the edge of the flat b
         coffer(i, j)
 soffit(-9.0, EDGE_R, EDGE_F, 2.65)                       # along the lift wall, up to the glass wall
 soffit(-9.0, 3.3, -10.2, EDGE_F)                          # along the Tech room wall (bins, extinguisher), across to the west stairs
-soffit(-9.5, -2.6, -12.8, -10.2)                         # over the mouth of the toilet corridor
-# ... and on to where that corridor's own scanned ceiling begins, which is on a slant across it (build.sh keeps the scanned
-# ceiling west of x = -12.5)
-verts, faces, uvs = parts.setdefault("soffit.jpg", ([], [], []))
-i = len(verts); corners = [(-5.9, -12.8), (-2.6, -12.8), (-2.6, -14.55)]
-verts += [G(r, f, SOFFIT_Y) for r, f in corners] + [G(-5.9, -12.8, SOFFIT_Y)]; uvs += [(r / COFFER_W + 0.5, f / COFFER_D + 0.5) for r, f in corners + [corners[0]]]
-faces.append((i, i + 1, i + 2, i + 3))
-soffit(2.3, 13.5, -10.05, -7.6)                          # along the long corridor
+# The corridors' ceiling is not the plain one: the video (IMG_2689.MOV 2:34-2:44) shows a tiled false ceiling over the toilet
+# corridor and the long corridor, 0.6 m tiles in a slim grid with a downlight every couple of metres (textures/make-soffit.py,
+# ceiling-grid.jpg: 2.4 m of it, the light in the middle of its second tile each way).
+TILES_Y = SOFFIT_Y - 0.02
+def tiles(corners, r_light, f_light):
+    """A piece of tiled ceiling over these (r, f) corners, with a row of lights passing through (r_light, f_light)."""
+    verts, faces, uvs = parts.setdefault("ceiling-grid.jpg", ([], [], []))
+    i = len(verts); verts += [G(r, f, TILES_Y) for r, f in corners]; faces.append(tuple(range(i, i + len(corners))))
+    uvs += [((r - r_light) / 2.4 + 0.375, (f - f_light) / 2.4 + 0.375) for r, f in corners]
+# over the mouth of the toilet corridor, and on to where that corridor's own scanned ceiling begins, which is on a slant across
+# it (build.sh keeps the scanned ceiling west of x = -13.05); a small step closes the join, as the scanned ceiling is uneven
+tiles([(-9.5, -12.8), (-2.6, -12.8), (-2.6, -10.2), (-9.5, -10.2)], -4.56, -11.4)
+tiles([(-5.9, -13.38), (-2.6, -15.37), (-2.6, -12.8), (-5.9, -12.8)], -4.56, -11.4)
+quad("wall-tall.jpg", G(-2.6, -15.37, TILES_Y - 0.10), G(-5.9, -13.38, TILES_Y - 0.10), G(-5.9, -13.38, TILES_Y + 0.18), G(-2.6, -15.37, TILES_Y + 0.18), 0, 1.1, 0.92, 0.99)
+tiles([(2.3, -10.05), (13.5, -10.05), (13.5, -7.6), (2.3, -7.6)], 3.5, -9.05)      # along the long corridor
 #                        # over the mouth of the toilet corridor
-quad("scan-wall.jpg", G(EDGE_R, EDGE_F, SOFFIT_Y), G(EDGE_R, 2.65, SOFFIT_Y), G(EDGE_R, 2.65, SLAB_Y), G(EDGE_R, EDGE_F, SLAB_Y), 0, 2, 0.9, 1)   # fascias
-quad("scan-wall.jpg", G(EDGE_R, EDGE_F, SOFFIT_Y), G(3.3, EDGE_F, SOFFIT_Y), G(3.3, EDGE_F, SLAB_Y), G(EDGE_R, EDGE_F, SLAB_Y), 0, 1.2, 0.9, 1)
+quad("wall-tall.jpg", G(EDGE_R, EDGE_F, SOFFIT_Y), G(EDGE_R, 2.65, SOFFIT_Y), G(EDGE_R, 2.65, SLAB_Y), G(EDGE_R, EDGE_F, SLAB_Y), 0, 2, 0.45, 0.645)   # fascias (the lit part of wall-tall.jpg)
+quad("wall-tall.jpg", G(EDGE_R, EDGE_F, SOFFIT_Y), G(3.3, EDGE_F, SOFFIT_Y), G(3.3, EDGE_F, SLAB_Y), G(EDGE_R, EDGE_F, SLAB_Y), 0, 1.2, 0.45, 0.645)
 # Tech room wall (the lobby wall with the bins, the exit sign and the extinguisher). On the plan it is one straight wall; the
 # two scans that have it left it as torn sheets half a metre apart. build.sh clears those sheets and sets the exit sign and the
 # extinguisher onto the plan's line; this is the wall itself, on that line, from the corner of the toilet corridor (so that
@@ -113,7 +120,7 @@ def ring(picture, c, r0, r1, a0, a1, y):
         at = lambda r, b: V(c[0] + r * math.cos(b), c[1] + r * math.sin(b), y)
         quad(picture, at(r0, b0), at(r1, b0), at(r1, b1), at(r0, b1), 0.45, 0.55, 0.45, 0.55)
 WALL_C, CANOPY_C, CANOPY_R, CANOPY_Y = (1.56, -2.29), (1.82, -2.47), 2.34, 2.45
-arc("scan-wall.jpg", WALL_C, 1.46, 25, 211, 0, SLAB_Y, 3.5)                    # the wall, where the scan has it
+arc("wall-tall.jpg", WALL_C, 1.46, 25, 211, 0, SLAB_Y, 3.5)                    # the wall, where the scan has it
 arc("scan-slats.jpg", CANOPY_C, CANOPY_R, 60, 205, CANOPY_Y, SLAB_Y, 1.24)     # the canopy's face
 ring("scan-slats.jpg", CANOPY_C, 1.1, CANOPY_R, 60, 205, CANOPY_Y)             # its underside
 for a in (60, 205):                                                            # and its two ends
@@ -122,16 +129,19 @@ for a in (60, 205):                                                            #
 
 # Glass wall. The scans have it wavy (0.3 m in and out), holed and dark along the top, so build.sh clears it and it stands here
 # flat, on the building grid, carrying the scan's own picture of it: frames, railing and the view outside, pulled straight but
-# not repainted (textures/make-glass.py), at the scan's own scale. Under it a low granite kerb; above it a plain header up to
-# the coffered slab, as in the walkthrough video; at the stairs end the pier the scan has there, and a short return to the
+# not repainted (textures/make-glass.py), at the scan's own scale. Under it a low granite kerb; above it a plain white band
+# up to the coffered slab, as in the walkthrough video; at the stairs end the pier the scan has there, and a short return to the
 # stairs' wall. (Heights are the scan's less the 0.23 m by which that scan stood high here.)
 GLASS_F, GLASS_R0, GLASS_RG, GLASS_R1 = 2.55, -1.98, 2.82, 3.22      # the glass line; its window-corner end; its stairs end; the stairs' wall
-KERB_H, KERB_D, GLASS_TOP = 0.16, 0.28, 0.16 + 2.387
+KERB_H, KERB_D, GLASS_TOP = 0.16, 0.28, 0.16 + 2.387 + 0.25      # the scan's 2.387 m of glass, top panes drawn 0.25 m taller
 GLASS_L = GLASS_R1 - GLASS_R0
 quad("scan-glass.jpg", G(GLASS_RG, GLASS_F, KERB_H), G(GLASS_R0, GLASS_F, KERB_H), G(GLASS_R0, GLASS_F, GLASS_TOP), G(GLASS_RG, GLASS_F, GLASS_TOP))
-quad("scan-wall.jpg", G(GLASS_R1, GLASS_F, KERB_H), G(GLASS_RG, GLASS_F, KERB_H), G(GLASS_RG, GLASS_F, GLASS_TOP), G(GLASS_R1, GLASS_F, GLASS_TOP), 0, (GLASS_R1 - GLASS_RG) / 3.5, 0, GLASS_TOP / 3.5)
-quad("scan-wall.jpg", G(GLASS_R1, GLASS_F, GLASS_TOP), G(GLASS_R0, GLASS_F, GLASS_TOP), G(GLASS_R0, GLASS_F, SLAB_Y), G(GLASS_R1, GLASS_F, SLAB_Y), 0, GLASS_L / 3.5, 0.75, 1)
-quad("scan-wall.jpg", G(GLASS_R1, GLASS_F - 0.42, 0), G(GLASS_R1, GLASS_F, 0), G(GLASS_R1, GLASS_F, SLAB_Y), G(GLASS_R1, GLASS_F - 0.42, SLAB_Y), 0, 0.42 / 3.5, 0, SLAB_Y / 3.5)
+quad("wall-tall.jpg", G(GLASS_R1, GLASS_F, KERB_H), G(GLASS_RG, GLASS_F, KERB_H), G(GLASS_RG, GLASS_F, GLASS_TOP), G(GLASS_R1, GLASS_F, GLASS_TOP), 0, (GLASS_R1 - GLASS_RG) / 3.5, 0, GLASS_TOP / 3.5)
+# the band above the glass, in the wall's mid tone (v 0.45 up: the lit part of wall-tall.jpg, not its shaded top), and the same
+# band carried on over the corner wall to where the false ceiling begins
+quad("wall-tall.jpg", G(GLASS_R1, GLASS_F, GLASS_TOP), G(GLASS_R0, GLASS_F, GLASS_TOP), G(GLASS_R0, GLASS_F, SLAB_Y), G(GLASS_R1, GLASS_F, SLAB_Y), 0, GLASS_L / 3.5, 0.45, 0.45 + (SLAB_Y - GLASS_TOP) / 3.5)
+quad("wall-tall.jpg", G(GLASS_R0, GLASS_F, SOFFIT_Y), G(EDGE_R, GLASS_F, SOFFIT_Y), G(EDGE_R, GLASS_F, SLAB_Y), G(GLASS_R0, GLASS_F, SLAB_Y), GLASS_L / 3.5, (GLASS_R1 - EDGE_R) / 3.5, 0.43, 0.43 + (SLAB_Y - SOFFIT_Y) / 3.5)
+quad("wall-tall.jpg", G(GLASS_R1, GLASS_F - 0.42, 0), G(GLASS_R1, GLASS_F, 0), G(GLASS_R1, GLASS_F, SLAB_Y), G(GLASS_R1, GLASS_F - 0.42, SLAB_Y), 0, 0.42 / 3.5, 0, SLAB_Y / 3.5)
 quad("photo-granite-tread.jpg", G(GLASS_R1, GLASS_F - KERB_D, KERB_H), G(GLASS_R0, GLASS_F - KERB_D, KERB_H), G(GLASS_R0, GLASS_F, KERB_H), G(GLASS_R1, GLASS_F, KERB_H), 0, GLASS_L / 1.2, 0, KERB_D / 0.6)
 quad("photo-granite-riser.jpg", G(GLASS_R1, GLASS_F - KERB_D, 0), G(GLASS_R0, GLASS_F - KERB_D, 0), G(GLASS_R0, GLASS_F - KERB_D, KERB_H), G(GLASS_R1, GLASS_F - KERB_D, KERB_H), 0, GLASS_L / 1.2, 0, KERB_H / 0.3)
 quad("photo-granite-riser.jpg", G(GLASS_R0, GLASS_F, 0), G(GLASS_R0, GLASS_F - KERB_D, 0), G(GLASS_R0, GLASS_F - KERB_D, KERB_H), G(GLASS_R0, GLASS_F, KERB_H), 0, KERB_D / 1.2, 0, KERB_H / 0.3)
@@ -142,6 +152,59 @@ quad("photo-granite-riser.jpg", G(GLASS_R0, GLASS_F, 0), G(GLASS_R0, GLASS_F - K
 PASSAGE_F = -8.06
 wall(5.5, 9.9, PASSAGE_F)
 quad("scan-corridor-door.jpg", G(7.80, PASSAGE_F - 0.008, 0), G(6.50, PASSAGE_F - 0.008, 0), G(6.50, PASSAGE_F - 0.008, 2.28), G(7.80, PASSAGE_F - 0.008, 2.28))
+
+# Toilet corridor, the wall with the network racks. The scan tore it open from floor to ceiling between the racks and the grey
+# cabinet and along its top, and the plain outer wall showed through, far behind and much whiter. Just behind the scanned
+# wall (5 cm, following its line, which bows) stands the wall's own picture with everything but wall taken out
+# (textures/make-racks-wall.py): through a tear the same wall carries on. The picture is the wall seen square on from
+# (-13.0, -0.9) looking along (0.427, -0.904), 6.6 m across and floor to 2.8 m, so a point's place across it is its
+# distance along (0.904, 0.427) from there (measured with the scan's own wall depths, station by station).
+# Along the wall (metres from that point, towards the lobby) and how far back it stands there: just behind the scan's own wall
+# surface at each station, which steps back 0.5 m where the racks begin.
+RACKS_C, RACKS_T, RACKS_D = (-13.0, -0.9), (0.904, 0.427), (0.427, -0.904)
+RACKS_LINE = [(-3.3, 1.20), (-2.85, 1.16), (-2.6, 0.95), (-2.3, 0.84), (-2.0, 0.78), (-0.9, 0.79), (-0.6, 0.87), (-0.32, 0.93), (-0.30, 1.42), (2.7, 1.42)]
+def racks_point(p, y): return V(RACKS_C[0] + RACKS_T[0] * p[0] + RACKS_D[0] * p[1], RACKS_C[1] + RACKS_T[1] * p[0] + RACKS_D[1] * p[1], y)
+for p, q in zip(RACKS_LINE, RACKS_LINE[1:]):
+    quad("scan-racks-wall.jpg", racks_point(p, 0), racks_point(q, 0), racks_point(q, 2.8), racks_point(p, 2.8), 0.5 + p[0] / 6.6, 0.5 + q[0] / 6.6)
+
+# Tech room wall: the fire extinguisher, its sign, and the exit sign. The doors-wall scan has them as flat pictures on torn
+# pieces of wall, which stood out of the rebuilt wall as ragged cut-outs. They are solid here instead.
+#   The extinguisher is a cylinder standing off the wall, wearing the scan's own picture of its body, straightened and unrolled
+#   (textures/make-extinguisher.py: the body's place and height are the scan's; its width there is smeared, so the diameter
+#   is a 6 kg extinguisher's). Its shoulder, base, valve, lever, hose and strap are plain shapes in the scan's own colours.
+#   The two signs are flat on the wall: the extinguisher's from the scan, the exit sign from the walkthrough video
+#   (IMG_2689.MOV 2:37), where it is sharp and square on; in the scan it is a blur.
+WALL_F = -9.84
+def ring(picture, r, f, rad0, rad1, y0, y1, u_of, v0=0.0, v1=1.0, n=24):
+    """A band round an upright axis at (r, f): radius rad0 at height y0, rad1 at y1. u_of(angle) places the picture; angle 0 faces the room."""
+    for i in range(n):
+        a0, a1 = -math.pi + 2 * math.pi * i / n, -math.pi + 2 * math.pi * (i + 1) / n
+        p = lambda a, rad, y: G(r + rad * math.sin(a), f + rad * math.cos(a), y)
+        quad(picture, p(a0, rad0, y0), p(a1, rad0, y0), p(a1, rad1, y1), p(a0, rad1, y1), u_of(a0), u_of(a1), v0, v1)
+def part(tone): return lambda a: (tone + 0.5) / 4                        # extinguisher-parts.jpg: black, dark metal, body red, shaded red
+def rod(tone, a, c, thick):
+    """A square bar between two points (r, f, y) that lie in one plane of constant f."""
+    (ra, fa, ya), (rc, fc, yc) = a, c; length = math.hypot(rc - ra, yc - ya); nr, ny = -(yc - ya) / length * thick, (rc - ra) / length * thick
+    u = (tone + 0.5) / 4; pts = lambda s, t: (G(ra + s * nr, fa + t, ya + s * ny), G(rc + s * nr, fc + t, yc + s * ny))
+    for (s0, t0), (s1, t1) in (((-1, thick), (1, thick)), ((1, thick), (1, -thick)), ((1, -thick), (-1, -thick)), ((-1, -thick), (-1, thick))):
+        (a0, c0), (a1, c1) = pts(s0, t0), pts(s1, t1); quad("extinguisher-parts.jpg", a0, a1, c1, c0, u, u, 0.5, 0.5)
+EXT_R, EXT_RAD, EXT_Y0, EXT_Y1 = 1.90, 0.085, 1.155, 1.623              # where it hangs along the wall; body radius; its straight part
+EXT_F = WALL_F + 0.02 + EXT_RAD
+ring("scan-extinguisher-body.jpg", EXT_R, EXT_F, EXT_RAD, EXT_RAD, EXT_Y0, EXT_Y1, lambda a: 0.5 + a / (2 * math.pi))
+ring("extinguisher-parts.jpg", EXT_R, EXT_F, EXT_RAD, 0.030, EXT_Y1, EXT_Y1 + 0.045, part(2))           # shoulder
+ring("extinguisher-parts.jpg", EXT_R, EXT_F, 0.060, EXT_RAD, EXT_Y0 - 0.030, EXT_Y0, part(3))           # base
+ring("extinguisher-parts.jpg", EXT_R, EXT_F, 0.0, 0.060, EXT_Y0 - 0.030, EXT_Y0 - 0.030, part(3))       # its underside
+ring("extinguisher-parts.jpg", EXT_R, EXT_F, 0.022, 0.022, EXT_Y1 + 0.045, EXT_Y1 + 0.085, part(1), n=12)  # neck
+ring("extinguisher-parts.jpg", EXT_R, EXT_F, 0.030, 0.030, EXT_Y1 + 0.085, EXT_Y1 + 0.115, part(1), n=12)  # valve
+ring("extinguisher-parts.jpg", EXT_R, EXT_F, 0.0, 0.030, EXT_Y1 + 0.115, EXT_Y1 + 0.115, part(1), n=12)
+ring("extinguisher-parts.jpg", EXT_R, EXT_F, EXT_RAD + 0.004, EXT_RAD + 0.004, EXT_Y0 + 0.045, EXT_Y0 + 0.075, part(0))  # strap
+rod(0, (EXT_R - 0.02, EXT_F, EXT_Y1 + 0.128), (EXT_R + 0.12, EXT_F, EXT_Y1 + 0.150), 0.008)           # lever
+rod(1, (EXT_R - 0.02, EXT_F, EXT_Y1 + 0.100), (EXT_R + 0.10, EXT_F, EXT_Y1 + 0.085), 0.007)           # carrying handle
+hose = [(EXT_R - 0.025, EXT_Y1 + 0.100), (EXT_R - 0.085, EXT_Y1 + 0.090), (EXT_R - 0.118, EXT_Y1 + 0.030), (EXT_R - 0.122, EXT_Y1 - 0.10), (EXT_R - 0.115, EXT_Y0 + 0.06)]
+for (r0, y0), (r1, y1) in zip(hose, hose[1:]): rod(0, (r0, EXT_F, y0), (r1, EXT_F, y1), 0.011)
+def on_wall(picture, r, y, w, h): quad(picture, G(r - w / 2, WALL_F + 0.006, y - h / 2), G(r + w / 2, WALL_F + 0.006, y - h / 2), G(r + w / 2, WALL_F + 0.006, y + h / 2), G(r - w / 2, WALL_F + 0.006, y + h / 2))
+on_wall("scan-extinguisher-sign.jpg", 1.943, 1.842, 0.153, 0.170)
+on_wall("video-exit-sign.jpg", -2.32, 1.85, 0.345, 0.150)
 
 bpy.ops.wm.read_factory_settings(use_empty=True)
 for picture, (verts, faces, uvs) in parts.items():

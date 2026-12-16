@@ -75,11 +75,15 @@ node pipeline/level-floor.mjs "$O/f.glb" "$O/fl.glb" 2>&1 | tail -1
 # leftovers of the overlapping scans hang across the mouth of the toilet corridor (bumps and upright slivers): clear a walking lane through it, and through what is left of the false end wall where the modelled part of that corridor begins (second box);
 # a sheet hangs across the mouth of the side passage near the corridor fire exit (second box), and slivers stand between the
 # reception counter and the glass wall (the remaining boxes): both are open floor in the walkthrough video
+# (last two boxes of --cut-clip: at the window corner the lift-wall scan's bay wall runs up past the false ceiling in torn pieces,
+# and one sticks out past the corner)
+# (the box before it: the toilet corridor's scanned ceiling begins raggedly; it is trimmed to a straight edge at x = -13.05,
+# where the rebuilt tiled ceiling ends in a small step)
 # (last two boxes of --cut: a second copy of a lift door, from another scan, stands 1.5 m behind the lift wall, outside the
 # building; it showed in the overview as a second lift)
 # (the three boxes before those: between the reception canopy and the east stairs, and over that flight and its landing, the scans have
 # up high only dark upright shreds, which hang under the coffered ceiling; everything real that high there is rebuilt)
-node pipeline/clean-mesh.mjs "$O/fl.glb" "$O/g.glb" --triangles 900000 --texture 2048 --debris 0.004 --max-edge 1.0 --cut-clip "2.85,0.45,3.45,2.5,0.12,2.6;2.3,3.1,3.3,3.8,0.12,2.7;2.2,3.8,2.95,4.5,0.12,2.7" --cut "-1.9,-0.1,0.3,0.55,1.12,2.1;-1.9,0.55,0.9,2.7,1.12,2.1;-1.3,0.0,-0.75,0.55,0.04,1.0;3.15,-0.85,3.62,0.35,1.15,2.7;4.6,-1.05,5.45,-0.65,0.95,2.4;4.6,-0.65,5.45,-0.2,0.75,2.4;2.0,-2.6,4.45,1.6,2.45,9;4.3,-3.4,6.0,0.3,2.75,9;4.45,0.3,5.7,1.6,2.8,9;-7.9,7.55,-5.3,9.3;-7.9,7.1,-7.35,7.55" 2>&1 | grep -E "Debris|Output" | cut -c1-170
+node pipeline/clean-mesh.mjs "$O/fl.glb" "$O/g.glb" --triangles 900000 --texture 2048 --debris 0.004 --max-edge 1.0 --cut-clip "2.85,0.45,3.45,2.5,0.12,2.6;2.3,3.1,3.3,3.8,0.12,2.7;2.2,3.8,2.95,4.5,0.12,2.7;-13.05,-3.4,-12.2,1.8,2.56,9;0.0,6.3,1.0,7.5,2.70,9;0.6,6.2,1.1,6.95,2.3,9" --cut "-1.9,-0.1,0.3,0.55,1.12,2.1;-1.9,0.55,0.9,2.7,1.12,2.1;-1.3,0.0,-0.75,0.55,0.04,1.0;3.15,-0.85,3.62,0.35,1.15,2.7;4.6,-1.05,5.45,-0.65,0.95,2.4;4.6,-0.65,5.45,-0.2,0.75,2.4;2.0,-2.6,4.45,1.6,2.45,9;4.3,-3.4,6.0,0.3,2.75,9;4.45,0.3,5.7,1.6,2.8,9;-7.9,7.55,-5.3,9.3;-7.9,7.1,-7.35,7.55" 2>&1 | grep -E "Debris|Output" | cut -c1-170
 # filler in the hall's own finish: white walls top to bottom; the floor and ceiling filler carry pictures cut from the scans
 # (scanned lobby floor tiles, the scanned coffered ceiling seen from below); the solid floor sits just under the scanned one
 # every open edge of the scans is a row of spikes; trim them back to where the surface is solid
@@ -103,7 +107,7 @@ node pipeline/drop-floor.mjs "$O/h0f.glb" "$O/h0g.glb" --above 0.45 --level 0.5 
 # sheet with downlights (soffit.jpg), set high at 4.1 m so that it only shows where nothing is modelled under it. The lobby's real
 # ceilings hang below it, modelled in blender/toilet-corridor.py on the same grid: the coffered slab from 3.4 m up over the middle (in relief), and
 # the false ceiling at 2.72 m along the walls and in the corridors, with a 0.7 m fascia where they meet (as in the video).
-node pipeline/drop-floor.mjs "$O/h0g.glb" "$O/h0h.glb" --ceiling 2.35 --level 0.45 --keep "-17.8,-4.5,-12.5,1.4" 2>&1 | tail -1 | cut -c1-120
+node pipeline/drop-floor.mjs "$O/h0g.glb" "$O/h0h.glb" --ceiling 2.35 --level 0.45 --keep "-17.8,-4.5,-13.05,1.4" 2>&1 | tail -1 | cut -c1-120
 # taking the floor and ceiling out left new spikes along the foot and top of every wall: trim those too
 # beside the canopy, over the foot of the east stairs, the east-stairs scan has slanting shreds of ceiling that the pass above
 # took for walls: there, anything above 2.45 m that is not close to upright goes
@@ -120,7 +124,7 @@ node pipeline/trim-edges.mjs "$O/h0k.glb" "$O/h0t.glb" --passes 3 2>&1 | tail -1
 # with its sign, which are set onto the line.
 # (After the backdrop is laid, so that its outer wall still stands behind this one, and after the trimming, which would eat the
 # small kept patches.)
-node pipeline/plain-wall.mjs "$O/h0t.glb" "$O/h0w.glb" --from "-8.47,-0.03" --to "-4.93,-5.92" --room "-4,0" --reach "0.75,0.8" --keep "0.36,0.8,1.62,2.08;4.52,5.06,0.95,2.08" 2>&1 | tail -1 | cut -c1-120
+node pipeline/plain-wall.mjs "$O/h0t.glb" "$O/h0w.glb" --from "-8.47,-0.03" --to "-4.93,-5.92" --room "-4,0" --reach "0.75,0.8" 2>&1 | tail -1 | cut -c1-120
 # the corner behind the bins (the end of the Tech room wall at the mouth of the toilet corridor) is crumpled sheets in the bins
 # scan. It is rebuilt as a plain corner (blender/toilet-corridor.py): clear the sheets behind the bins, and those hanging over them
 node pipeline/plain-wall.mjs "$O/h0w.glb" "$O/h0x.glb" --from "-9.29,0.94" --to "-8.50,-0.39" --room "-6,1" --reach "0,1.4" 2>&1 | tail -1 | cut -c1-120
@@ -164,7 +168,7 @@ node pipeline/add-counter.mjs "$O/h0z.glb" "$O/h0c.glb" --front "-1.72,-0.02;-1.
 # clean where the scan has its floor, 1.3 m deep, with the door put back together from the scan's own good parts
 # (textures/make-side-door.py). To the right the scan has 0.2 m of floor and then a wall, torn: the flight's own right-hand wall
 # runs on to the door wall there instead.)
-node pipeline/add-stairs.mjs "$O/h0c.glb" "$O/h1.glb" --bottom "3.435,0.089;4.58,0.70" --run 2.1 --rise 0.87 --steps 7 --walls 3.5 --beyond 1.1 --beyond-left 0 --wall-left 0.1 --wall-right 0.45 --clear-left 0.15 --clear-right 0.6 --clear-front 1.2 --tread-image test/capture/outer-area/textures/photo-granite-tread.jpg --riser-image test/capture/outer-area/textures/photo-granite-riser.jpg --step-tile 0.6 --landing-image test/capture/outer-area/textures/photo-carpet.jpg --landing-tile 1.07 --skirting 0.1 --inner-image test/capture/outer-area/textures/wall-cream.jpg --door-image test/capture/outer-area/textures/video-stairs-door.jpg --door-width 1.56 --door-height 2.1 --door-wall 4.0 --side-door left --side-door-image test/capture/outer-area/textures/scan-side-door.jpg --side-reach 1.3 --side-back 0.75 --side-door-at 0 --wall-image test/capture/outer-area/textures/scan-wall.jpg --wall-tile 3.5 2>&1 | tail -1
+node pipeline/add-stairs.mjs "$O/h0c.glb" "$O/h1.glb" --bottom "3.435,0.089;4.58,0.70" --run 2.1 --rise 0.87 --steps 7 --walls 3.5 --beyond 1.1 --beyond-left 0 --wall-left 0.1 --wall-right 0.45 --clear-left 0.15 --clear-right 0.6 --clear-front 1.2 --tread-image test/capture/outer-area/textures/photo-granite-tread.jpg --riser-image test/capture/outer-area/textures/photo-granite-riser.jpg --step-tile 0.6 --landing-image test/capture/outer-area/textures/photo-carpet.jpg --landing-tile 1.07 --skirting 0.1 --inner-image test/capture/outer-area/textures/wall-cream.jpg --door-image test/capture/outer-area/textures/video-stairs-door.jpg --door-width 1.56 --door-height 2.1 --door-wall 4.0 --side-door left --side-door-image test/capture/outer-area/textures/scan-side-door.jpg --side-reach 1.3 --side-back 0.75 --side-door-at 0 --wall-image test/capture/outer-area/textures/wall-tall.jpg --wall-tile 3.5 2>&1 | tail -1
 # the west stairs the same way: seven granite steps up to the scanned landing and door, a thick pier between the stairs and the
 # long corridor, and a wall on the side-counter side
 # (west flight: the scans show landing floor carrying on to the right of its top, towards the projector room, the mirror of the
@@ -172,7 +176,7 @@ node pipeline/add-stairs.mjs "$O/h0c.glb" "$O/h1.glb" --bottom "3.435,0.089;4.58
 # built clean, 0.85 m deep, with the door put back together from the east landing's scanned side door, textures/make-side-door.py.)
 # (--wall-left 1.5: on the evacuation plan a column and a solid wall fill everything between this flight and the long corridor.
 # The pier is that: its far face is the corridor's wall, where the corridor scan's torn copy of it was cleared above.)
-node pipeline/add-stairs.mjs "$O/h1.glb" "$O/h2.glb" --bottom "-2.8,-2.95;-1.3,-2.15" --run 2.0 --rise 1.0 --steps 7 --walls 3.5 --beyond 1.1 --beyond-right 0 --wall-left 1.5 --wall-right 0.1 --clear-left 1.6 --clear-right 0.25 --clear-front 0.5 --tread-image test/capture/outer-area/textures/photo-granite-tread.jpg --riser-image test/capture/outer-area/textures/photo-granite-riser.jpg --step-tile 0.6 --landing-image test/capture/outer-area/textures/photo-carpet.jpg --landing-tile 1.07 --skirting 0.1 --inner-image test/capture/outer-area/textures/wall-cream.jpg --door-image test/capture/outer-area/textures/video-stairs-door.jpg --door-width 1.56 --door-height 2.1 --door-wall 3.6 --side-door right --side-door-image test/capture/outer-area/textures/scan-side-door.jpg --side-reach 0.85 --wall-image test/capture/outer-area/textures/scan-wall.jpg --wall-tile 3.5 2>&1 | tail -1
+node pipeline/add-stairs.mjs "$O/h1.glb" "$O/h2.glb" --bottom "-2.8,-2.95;-1.3,-2.15" --run 2.0 --rise 1.0 --steps 7 --walls 3.5 --beyond 1.1 --beyond-right 0 --wall-left 1.5 --wall-right 0.1 --clear-left 1.6 --clear-right 0.25 --clear-front 0.5 --tread-image test/capture/outer-area/textures/photo-granite-tread.jpg --riser-image test/capture/outer-area/textures/photo-granite-riser.jpg --step-tile 0.6 --landing-image test/capture/outer-area/textures/photo-carpet.jpg --landing-tile 1.07 --skirting 0.1 --inner-image test/capture/outer-area/textures/wall-cream.jpg --door-image test/capture/outer-area/textures/video-stairs-door.jpg --door-width 1.56 --door-height 2.1 --door-wall 3.6 --side-door right --side-door-image test/capture/outer-area/textures/scan-side-door.jpg --side-reach 0.85 --wall-image test/capture/outer-area/textures/wall-tall.jpg --wall-tile 3.5 2>&1 | tail -1
 # the toilet corridor beyond the Gents door, which no scan reached: modelled in Blender from the walkthrough video (Ladies door,
 # network racks, shaft doors and sign, electrical panel, end wall with its grilled window) and merged in as it stands
 # the coffers are rebuilt in 3D: the shape of one, measured from the east-stairs scan where its photo (scan-coffer.jpg) was taken
