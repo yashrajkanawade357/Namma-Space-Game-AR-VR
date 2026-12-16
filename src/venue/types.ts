@@ -74,6 +74,13 @@ export interface VenueConfig {
      * tile is about 0.5). Needs the `backdrop-floor` mesh that pipeline/fill-holes.mjs lays; off when unset.
      */
     floorGloss?: number;
+    /** Name of the flat mesh `floorGloss` polishes, for models that are not scans (default `backdrop-floor`). */
+    glossMesh?: string;
+    /**
+     * A closed room, modelled whole with its walls and ceiling: no distance haze, which is there to
+     * soften the ragged far edges of a scan.
+     */
+    enclosed?: boolean;
     position?: Vec3;
     rotation?: Vec3;
     scale?: number;

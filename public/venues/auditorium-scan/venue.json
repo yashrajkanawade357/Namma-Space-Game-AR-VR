@@ -1,0 +1,38 @@
+{
+  "id": "auditorium-scan",
+  "name": "Auditorium (scans)",
+  "subtitle": "The model's clean shapes wearing the scans' own floors and walls · 21 tagged places",
+  "collider": {
+    "url": "auditorium-scan.glb",
+    "position": [
+      0,
+      0,
+      0
+    ],
+    "rotation": [
+      0,
+      0,
+      0
+    ],
+    "scale": 1,
+    "hiResUrl": "auditorium-scan.glb",
+    "enclosed": true,
+    "floorGloss": 0.3,
+    "glossMesh": "stage-floor"
+  },
+  "spawn": {
+    "position": [
+      0.3,
+      0,
+      1.35
+    ],
+    "yaw": 0
+  },
+  "eyeHeight": 1.6,
+  "credits": [
+    "Three Scaniverse captures (iPad): the stage and the middle portion on 15 Dec 2026, the seating on 16 Dec 2026, IIT Bombay",
+    "The captures are placed on the room's grid, cut straight, levelled and straightened in Blender; then the stage floor, the carpet in front of it and the stage's fabric walls of the modelled auditorium take the captures' own pictures, laid onto their flat, straight surfaces",
+    "Where a capture has a hole, and for the seats, speakers, panels, curtains, lights and ceilings (melted in every capture), the modelled auditorium's own surfaces show, toned to the captures' colours beside each hole",
+    "The steps up to the stage are as the stage capture shows them: walnut, 1.2 m wide, cut into the stage's front at its left corner"
+  ]
+}

@@ -1,0 +1,436 @@
+{
+  "version": 1,
+  "pois": [
+    {
+      "id": "stage",
+      "name": "Stage",
+      "category": "room",
+      "aliases": [
+        "platform",
+        "dais",
+        "podium"
+      ],
+      "description": "Walnut-floored stage, half a metre above the hall floor",
+      "position": [
+        0,
+        0.5,
+        -3.2
+      ],
+      "zone": [
+        [
+          -4.5,
+          -5.7
+        ],
+        [
+          4.5,
+          -5.7
+        ],
+        [
+          4.5,
+          -1.0
+        ],
+        [
+          5.15,
+          -1.0
+        ],
+        [
+          5.15,
+          0
+        ],
+        [
+          -4.45,
+          0
+        ],
+        [
+          -4.45,
+          -1.0
+        ],
+        [
+          -4.5,
+          -1.0
+        ]
+      ],
+      "floor": 0.5
+    },
+    {
+      "id": "front-of-hall",
+      "name": "Front of the hall",
+      "category": "room",
+      "aliases": [
+        "middle portion",
+        "front",
+        "pit",
+        "front floor"
+      ],
+      "description": "Carpeted strip between the stage and the first row of seats",
+      "position": [
+        0,
+        0,
+        1.1
+      ],
+      "zone": [
+        [
+          -5.15,
+          0
+        ],
+        [
+          5.15,
+          0
+        ],
+        [
+          5.15,
+          2.2
+        ],
+        [
+          -5.15,
+          2.2
+        ]
+      ]
+    },
+    {
+      "id": "seating",
+      "name": "Seating",
+      "category": "seating",
+      "aliases": [
+        "seats",
+        "chairs",
+        "audience",
+        "rows"
+      ],
+      "description": "115 tip-up seats in eight rows, each row a step higher than the one in front",
+      "position": [
+        0,
+        0.5,
+        5.7
+      ],
+      "zone": [
+        [
+          -5.15,
+          2.2
+        ],
+        [
+          5.15,
+          2.2
+        ],
+        [
+          5.15,
+          10.3
+        ],
+        [
+          -5.15,
+          10.3
+        ]
+      ],
+      "floor": 0.5
+    },
+    {
+      "id": "stage-steps",
+      "name": "Steps to the stage",
+      "category": "facility",
+      "aliases": [
+        "stairs",
+        "steps",
+        "way up",
+        "stage access"
+      ],
+      "description": "Four walnut steps cut into the stage's front at its left corner",
+      "position": [
+        -3.55,
+        0.3,
+        -0.35
+      ]
+    },
+    {
+      "id": "side-door-left",
+      "name": "Side door (left)",
+      "category": "exit",
+      "aliases": [
+        "fire exit",
+        "exit",
+        "door",
+        "left door"
+      ],
+      "description": "Fire exit at the front of the hall, left of the stage",
+      "position": [
+        -5.05,
+        1.1,
+        1.32
+      ]
+    },
+    {
+      "id": "side-door-right",
+      "name": "Side door (right)",
+      "category": "exit",
+      "aliases": [
+        "fire exit",
+        "exit",
+        "door",
+        "right door"
+      ],
+      "description": "Fire exit at the front of the hall, right of the stage",
+      "position": [
+        5.05,
+        1.1,
+        1.32
+      ]
+    },
+    {
+      "id": "stage-door",
+      "name": "Stage door",
+      "category": "exit",
+      "aliases": [
+        "backstage",
+        "wings",
+        "artists door"
+      ],
+      "description": "Door off the left of the stage, behind the side panels",
+      "position": [
+        -4.4,
+        1.5,
+        -2.3
+      ],
+      "floor": 0.5
+    },
+    {
+      "id": "riser",
+      "name": "Riser",
+      "category": "item",
+      "aliases": [
+        "platform",
+        "plywood box",
+        "drum riser"
+      ],
+      "description": "Two plywood platforms against the back wall, 2.4 m by 1.2 m",
+      "position": [
+        -0.4,
+        0.9,
+        -4.8
+      ],
+      "floor": 0.5
+    },
+    {
+      "id": "back-panel",
+      "name": "Back wall panel",
+      "category": "item",
+      "aliases": [
+        "backdrop",
+        "screen wall",
+        "back wall"
+      ],
+      "description": "Large raised fabric panel on the stage's back wall",
+      "position": [
+        -0.85,
+        1.9,
+        -5.6
+      ],
+      "floor": 0.5
+    },
+    {
+      "id": "side-panels-left",
+      "name": "Side panels (left)",
+      "category": "item",
+      "aliases": [
+        "wings",
+        "flats",
+        "acoustic panels",
+        "masking"
+      ],
+      "description": "Three navy fabric flats hung on pivots from a ceiling track",
+      "position": [
+        -3.9,
+        1.8,
+        -3.3
+      ],
+      "floor": 0.5
+    },
+    {
+      "id": "side-panels-right",
+      "name": "Side panels (right)",
+      "category": "item",
+      "aliases": [
+        "wings",
+        "flats",
+        "acoustic panels",
+        "masking"
+      ],
+      "description": "Three navy fabric flats hung on pivots from a ceiling track",
+      "position": [
+        3.9,
+        1.8,
+        -3.3
+      ],
+      "floor": 0.5
+    },
+    {
+      "id": "curtain",
+      "name": "Stage curtain",
+      "category": "item",
+      "aliases": [
+        "drapes",
+        "tabs",
+        "pelmet",
+        "proscenium"
+      ],
+      "description": "Blue velvet curtains drawn back to each side, with a pelmet across the top",
+      "position": [
+        -4.2,
+        1.7,
+        -1.1
+      ],
+      "floor": 0.5
+    },
+    {
+      "id": "floor-monitors",
+      "name": "Floor monitors",
+      "category": "item",
+      "aliases": [
+        "speakers",
+        "wedges",
+        "foldback",
+        "monitor speakers"
+      ],
+      "description": "Four wedge speakers along the stage's front edge, facing the performers",
+      "position": [
+        0,
+        0.75,
+        -0.5
+      ],
+      "floor": 0.5
+    },
+    {
+      "id": "house-speakers",
+      "name": "House speakers",
+      "category": "item",
+      "aliases": [
+        "line array",
+        "PA",
+        "loudspeakers",
+        "main speakers"
+      ],
+      "description": "Speaker cabinets hung at each corner of the stage opening",
+      "position": [
+        -4.45,
+        2.4,
+        -0.45
+      ],
+      "floor": 0.5
+    },
+    {
+      "id": "subwoofer",
+      "name": "Box speaker",
+      "category": "item",
+      "aliases": [
+        "sub",
+        "subwoofer",
+        "bass"
+      ],
+      "description": "Black speaker box on the carpet beside the steps to the stage",
+      "position": [
+        -2.65,
+        0.35,
+        0.33
+      ]
+    },
+    {
+      "id": "stage-screen",
+      "name": "Stage screen",
+      "category": "item",
+      "aliases": [
+        "confidence monitor",
+        "TV",
+        "display",
+        "trolley"
+      ],
+      "description": "Screen on a wheeled stand in front of the stage, tilted up to face the performers",
+      "position": [
+        1.95,
+        0.85,
+        0.6
+      ]
+    },
+    {
+      "id": "stage-lights",
+      "name": "Stage lights",
+      "category": "item",
+      "aliases": [
+        "lighting",
+        "par cans",
+        "spots",
+        "lighting bar"
+      ],
+      "description": "Two bars of stage lights hung in the ceiling's dark recesses",
+      "position": [
+        0,
+        2.95,
+        -2.4
+      ],
+      "floor": 0.5
+    },
+    {
+      "id": "hall-spots",
+      "name": "Front spotlights",
+      "category": "item",
+      "aliases": [
+        "front lights",
+        "follow spots",
+        "lighting"
+      ],
+      "description": "Four large spotlights on a bar over the front rows, aimed at the stage",
+      "position": [
+        0,
+        2.7,
+        2.5
+      ]
+    },
+    {
+      "id": "power-board",
+      "name": "Power distribution board",
+      "category": "facility",
+      "aliases": [
+        "DB",
+        "electrical",
+        "breakers",
+        "fuse box"
+      ],
+      "description": "White electrical cabinet on the stage's back wall",
+      "position": [
+        1.85,
+        1.1,
+        -5.6
+      ],
+      "floor": 0.5
+    },
+    {
+      "id": "extinguisher-stage",
+      "name": "Fire extinguisher (stage)",
+      "category": "facility",
+      "aliases": [
+        "fire",
+        "safety"
+      ],
+      "description": "On the back wall, right of the power board",
+      "position": [
+        3.2,
+        0.85,
+        -5.55
+      ],
+      "floor": 0.5
+    },
+    {
+      "id": "extinguisher-wing",
+      "name": "Fire extinguisher (left wing)",
+      "category": "facility",
+      "aliases": [
+        "fire",
+        "safety"
+      ],
+      "description": "On the left wall at the back of the stage",
+      "position": [
+        -4.4,
+        1.35,
+        -5.2
+      ],
+      "floor": 0.5
+    }
+  ]
+}

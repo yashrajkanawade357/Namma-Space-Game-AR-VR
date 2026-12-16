@@ -59,7 +59,7 @@ function floorArea(positions: Float32Array, indices: Uint32Array) {
   return area;
 }
 
-for (const id of ["hostel", "classroom", "friend-living-room", "outer-area"]) {
+for (const id of ["hostel", "classroom", "friend-living-room", "outer-area", "auditorium", "auditorium-scan"]) {
   describe.runIf(existsSync(`public/venues/${id}/venue.json`))(`navmesh on the ${id} scan`, () => {
     it("builds a walkable floor, and every tagged place can be reached from the entrance", async () => {
       const { venue, collider } = await venueCollider(id);
@@ -79,7 +79,7 @@ for (const id of ["hostel", "classroom", "friend-living-room", "outer-area"]) {
       expect(existsSync(poisPath)).toBe(true);
       const pois = parsePoiFile(JSON.parse(readFileSync(poisPath, "utf8")));
       expect(pois.length).toBeGreaterThan(0);
-      const unreachable = pois.filter((p) => !findRoute(world, spawn, { x: p.position[0], y: 0, z: p.position[2] })?.complete).map((p) => p.id);
+      const unreachable = pois.filter((p) => !findRoute(world, spawn, { x: p.position[0], y: p.floor ?? 0, z: p.position[2] })?.complete).map((p) => p.id);
       expect(unreachable).toEqual([]);
       if (id === "friend-living-room") {
         const index = new PoiIndex(pois);

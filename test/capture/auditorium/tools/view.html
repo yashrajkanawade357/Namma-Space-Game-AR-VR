@@ -1,0 +1,15 @@
+<!doctype html><html><head><meta charset="utf-8"><style>html,body{margin:0;background:#111}canvas{display:block}</style>
+<script type="importmap">{"imports":{"three":"/three/build/three.module.js","three/addons/":"/three/examples/jsm/"}}</script></head><body>
+<script type="module">
+import * as THREE from "three"; import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true }); renderer.setSize(1200, 800); renderer.setClearColor(0x111111); document.body.appendChild(renderer.domElement);
+renderer.outputColorSpace = THREE.SRGBColorSpace; const scene = new THREE.Scene();
+window.loadModel = async (url) => {
+  const g = await new GLTFLoader().loadAsync(url);
+  g.scene.traverse((o) => { if (!o.isMesh) return; const s = o.material; const light = s.aoMap ?? null; if (light) light.colorSpace = THREE.SRGBColorSpace; if (s.map) s.map.anisotropy = 8;
+    o.material = new THREE.MeshBasicMaterial({ map: s.map ?? null, color: s.color, lightMap: light, lightMapIntensity: 2 * Math.PI, side: THREE.DoubleSide, toneMapped: false }); });
+  scene.add(g.scene); return true;
+};
+window.shot = (p, t, fov) => { const cam = new THREE.PerspectiveCamera(fov, 1.5, 0.05, 200); cam.position.set(...p); cam.lookAt(...t); renderer.render(scene, cam); return true; };
+window.ready = true;
+</script></body></html>

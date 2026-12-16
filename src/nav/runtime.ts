@@ -24,8 +24,8 @@ const poiById = (id: string) => useApp.getState().pois.find((p) => p.id === id) 
 /** Where a route to this POI ends: the walkable floor beside it. */
 export function poiGoal(poi: Poi): Point | null {
   if (!world) return null;
-  const [x, y, z] = poi.position;
-  return snapToFloor(world, { x, y, z });
+  const [x, , z] = poi.position;
+  return snapToFloor(world, { x, y: 0, z }, 2.5, poi.floor ?? 0);
 }
 
 /** Walking route from the visitor to a POI, or null if there's no walkable area yet. */

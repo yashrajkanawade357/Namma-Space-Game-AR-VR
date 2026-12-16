@@ -32,6 +32,12 @@ function place(obj: THREE.Object3D, t: { position?: Vec3; rotation?: Vec3; scale
 /** Background and fog colour for scanned rooms: a soft ceiling tone that fills the open top of a scan. */
 export const SCAN_SKY = "#ebe7e0";
 
+/**
+ * A baked light picture stores light from none to this many times "fully lit", so lamps' bright pools keep
+ * some headroom (test/capture/auditorium/light-pictures.py writes them to match).
+ */
+export const BAKED_LIGHT_RANGE = 2;
+
 const isBaked = (venue: VenueConfig) => venue.collider.url !== "demo" && (venue.collider.shading ?? "baked") === "baked";
 
 async function loadColliderSource(venue: VenueConfig, maxAnisotropy: number, onProgress: (p: number) => void): Promise<THREE.Object3D> {
@@ -52,9 +58,31 @@ async function loadColliderSource(venue: VenueConfig, maxAnisotropy: number, onP
       if (std.map) std.map.anisotropy = maxAnisotropy;
       // A phone scan's texture already holds the room's real light. Showing it unlit keeps
       // the captured colours instead of shading them a second time into grey plastic.
+      // A modelled room (pipeline/assemble-lit.mjs) carries its light apart from its textures: a baked
+      // "light picture" on a second set of texture coordinates, which glTF can only hold in the
+      // occlusion slot. Multiplying it over the repeating texture keeps the grain sharp up close.
+      if (baked && std.aoMap) {
+        const light = std.aoMap;
+        light.colorSpace = THREE.SRGBColorSpace;
+        m.dispose();
+        return new THREE.MeshBasicMaterial({
+          map: std.map,
+          color: std.color,
+          lightMap: light,
+          lightMapIntensity: BAKED_LIGHT_RANGE * Math.PI,
+          side: THREE.DoubleSide,
+          toneMapped: false,
+        });
+      }
       if (baked && std.map) {
         m.dispose();
         return new THREE.MeshBasicMaterial({ map: std.map, side: THREE.DoubleSide, toneMapped: false });
+      }
+      // Lamps and lit signs in a modelled room arrive unlit already; show their colour as it is.
+      if (baked && (m as THREE.MeshBasicMaterial).isMeshBasicMaterial) {
+        m.side = THREE.DoubleSide;
+        m.toneMapped = false;
+        return m;
       }
       // Hole patches and the backdrop shell (pipeline/fill-holes.mjs) carry scan colours per vertex.
       if (baked && mesh.geometry.attributes.color) {
@@ -152,7 +180,10 @@ export function VenueScene({ venue, onSlice }: { venue: VenueConfig; onSlice: (s
         const collider = buildCollider(physics, venue.cleanup);
         physics.remove(source);
         // A polished floor mirrors the room; phones skip it, since it draws the scene twice.
-        if (venue.collider.floorGloss && isBaked(venue) && !isTouchDevice()) polishFloor(source, venue.collider.floorGloss, { color: SCAN_SKY, near: 7, far: 24 });
+        if (venue.collider.floorGloss && isBaked(venue) && !isTouchDevice()) {
+          const haze = venue.collider.enclosed ? { color: SCAN_SKY, near: 1e5, far: 2e5 } : { color: SCAN_SKY, near: 7, far: 24 };
+          polishFloor(source, venue.collider.floorGloss, haze, venue.collider.glossMesh);
+        }
         progress.mesh = 1;
         if (cancelled) return;
 
@@ -189,7 +220,7 @@ export function VenueScene({ venue, onSlice }: { venue: VenueConfig; onSlice: (s
   return (
     <>
       <primitive object={spark} />
-      {isBaked(venue) && !venue.splat && <fog attach="fog" args={[SCAN_SKY, 7, 24]} />}
+      {isBaked(venue) && !venue.splat && !venue.collider.enclosed && <fog attach="fog" args={[SCAN_SKY, 7, 24]} />}
       <hemisphereLight args={[0xffffff, 0xb9ae9c, meshLit ? 0.9 : 0.4]} />
       {meshLit && (
         <directionalLight
