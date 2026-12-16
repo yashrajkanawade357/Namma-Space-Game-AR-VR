@@ -126,13 +126,17 @@ node pipeline/plain-wall.mjs "$O/h0x.glb" "$O/h0y.glb" --from "-9.29,0.94" --to 
 # reception: the blue canopy over the curved counter is torn along both edges in the lobby scan, and above the curved wall
 # behind it there are only shreds. Both are rebuilt clean (blender/toilet-corridor.py), from circles fitted to the scan at the
 # counter front, the wall and the canopy; here the scan is cleared above 2.33 m ...
-# the glass wall has gaps, through which the plain outer wall showed as paper stuck on the view; a picture of the wall's own
-# view stands behind them instead (blender/toilet-corridor.py). Above 2.95 m, around the glass wall and the east stairs, the
-# scans have only dark shreds of upper wall, which hang in front of the coffered ceiling: cleared
+# Above 2.95 m, around the glass wall and the east stairs, the scans have only dark shreds of upper wall, which hang in front
+# of the coffered ceiling: cleared
 node pipeline/clear-ring.mjs "$O/h0y.glb" "$O/h0yg.glb" --centre "3.8,2.0" --radius "0,4.6" --height "2.95,9" 2>&1 | tail -1 | cut -c1-120
-# and one more hangs lower, over the open floor in front of the glass wall, where nothing real stands that high
-node pipeline/clear-ring.mjs "$O/h0yg.glb" "$O/h0yh.glb" --centre "3.0,1.8" --radius "0,1.5" --height "2.5,9" 2>&1 | tail -1 | cut -c1-120
-node pipeline/clear-ring.mjs "$O/h0yh.glb" "$O/h0z0.glb" --centre "1.8,-2.45" --radius "0,2.75" --height "2.33,9" --angles "18,215" 2>&1 | tail -1 | cut -c1-120
+# and one more hangs lower (from 2.1 m), over the open floor in front of the glass wall, where nothing real stands that high
+node pipeline/clear-ring.mjs "$O/h0yg.glb" "$O/h0yh.glb" --centre "3.0,1.8" --radius "0,1.5" --height "1.9,9" 2>&1 | tail -1 | cut -c1-120
+# The glass wall itself. The scans have it wavy (its frames and railing bend like cloth), holed, and dark along the top, and
+# its upper panes stand 0.3 m inside its lower ones. It is straight in the building and runs along the building grid, so it is
+# cleared here, with its railing and kerb and the scraps at its stairs end, and rebuilt straight from its own picture
+# (textures/make-glass.py, blender/toilet-corridor.py)
+node pipeline/plain-wall.mjs "$O/h0yh.glb" "$O/h0yi.glb" --from "2.62,5.56" --to "5.64,0.49" --room "0,2" --reach "0.6,1.0" 2>&1 | tail -1 | cut -c1-120
+node pipeline/clear-ring.mjs "$O/h0yi.glb" "$O/h0z0.glb" --centre "1.8,-2.45" --radius "0,2.75" --height "2.33,9" --angles "18,215" 2>&1 | tail -1 | cut -c1-120
 # ... and the curved wall itself between the counter top and there: it is plain, and its scanned sheet has a torn outline
 node pipeline/clear-ring.mjs "$O/h0z0.glb" "$O/h0z.glb" --centre "1.56,-2.29" --radius "0,1.75" --height "1.15,2.4" --angles "18,215" 2>&1 | tail -1 | cut -c1-120
 # (the blue of everything rebuilt, the desk's panels here and the canopy later, is the blue of the scanned side counter, 6,121,186:

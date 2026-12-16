@@ -4,7 +4,8 @@
 #
 # (The name is from its first job, the far end of the toilet corridor, modelled from the walkthrough video until that end's
 # own scan turned up; the scan is in the build now and that part is gone from here.) What is left: the lobby's two ceilings,
-# a plain wall behind the gaps in the Tech room wall, and the plain walls that close two corners by the lift wall.
+# a plain wall behind the gaps in the Tech room wall, the plain walls that close two corners by the lift wall, the reception's
+# curved wall and canopy, and the glass wall with its railing.
 # Everything is in the venue's own coordinates (metres, x east, y up, z south).
 import bpy, json, math, sys
 
@@ -119,15 +120,31 @@ for a in (60, 205):                                                            #
     b = math.radians(a); p0 = (CANOPY_C[0] + 1.1 * math.cos(b), CANOPY_C[1] + 1.1 * math.sin(b)); p1 = (CANOPY_C[0] + CANOPY_R * math.cos(b), CANOPY_C[1] + CANOPY_R * math.sin(b))
     quad("scan-slats.jpg", V(*p0, CANOPY_Y), V(*p1, CANOPY_Y), V(*p1, SLAB_Y), V(*p0, SLAB_Y), 0, 1.24 / 1.24)
 
-# Glass wall. The scan has it with gaps, through which the plain outer wall showed. scan-glass-backing.jpg is the scanned
-# glass wall seen square on from inside (6.2 m across, from 0.4 to 3.4 m up), its gaps filled sideways from the view next to
-# them and the whole softened. It stands just outside the glass, following its bow (the scanned wall is 0.2 to 0.6 m outside
-# the straight line between its ends), so through a gap you see the trees and buildings carry on, slightly out of focus.
-GLASS_0, GLASS_D, GLASS_N = (2.62, 5.56), (0.426, -0.905), (0.905, 0.426)       # its window-corner end, along it, outwards
-def glass(along, out, y): return V(GLASS_0[0] + GLASS_D[0] * along + GLASS_N[0] * out, GLASS_0[1] + GLASS_D[1] * along + GLASS_N[1] * out, y)
-stations = [(5.9, 0.80), (5.0, 0.72), (3.9, 0.56), (2.5, 0.50), (1.1, 0.46), (-0.3, 0.42)]   # metres along, metres outside the line
-for (a0, o0), (a1, o1) in zip(stations, stations[1:]):
-    quad("scan-glass-backing.jpg", glass(a0, o0, 0.4), glass(a1, o1, 0.4), glass(a1, o1, 3.4), glass(a0, o0, 3.4), (5.9 - a0) / 6.2, (5.9 - a1) / 6.2)
+# Glass wall. The scans have it wavy, holed and dark along the top, so build.sh clears it and it is rebuilt here, straight,
+# on the building grid: the glass (textures/make-glass.py: the scanned view outside with straight frames drawn over it) from
+# the window corner to the east stairs' wall, on a low granite kerb; a plain header above it up to the coffered slab, as in the
+# walkthrough video; a short return wall to the stairs' wall; and the railing in front as solid bars (a top rail, five bars
+# under it, five posts), which the scan had only as a picture on the glass. Heights are the scan's, less the 0.23 m by which
+# that scan stood high here; pane and bar spacing are the scan's, made even.
+GLASS_F, GLASS_R0, GLASS_R1 = 2.55, -1.98, 3.22         # the glass line; its window-corner end; the stairs' wall
+KERB_H, KERB_D, RAIL_F, RAIL_Y = 0.22, 0.28, 2.55 - 0.15, 1.06
+GLASS_L = GLASS_R1 - GLASS_R0
+quad("scan-glass.jpg", G(GLASS_R1, GLASS_F, KERB_H), G(GLASS_R0, GLASS_F, KERB_H), G(GLASS_R0, GLASS_F, SOFFIT_Y), G(GLASS_R1, GLASS_F, SOFFIT_Y))
+quad("scan-wall.jpg", G(GLASS_R1, GLASS_F, SOFFIT_Y), G(GLASS_R0, GLASS_F, SOFFIT_Y), G(GLASS_R0, GLASS_F, SLAB_Y), G(GLASS_R1, GLASS_F, SLAB_Y), 0, GLASS_L / 3.5, 0.8, 1)
+quad("scan-wall.jpg", G(GLASS_R1, GLASS_F - 0.42, 0), G(GLASS_R1, GLASS_F, 0), G(GLASS_R1, GLASS_F, SLAB_Y), G(GLASS_R1, GLASS_F - 0.42, SLAB_Y), 0, 0.42 / 3.5, 0, SLAB_Y / 3.5)
+quad("photo-granite-tread.jpg", G(GLASS_R1, GLASS_F - KERB_D, KERB_H), G(GLASS_R0, GLASS_F - KERB_D, KERB_H), G(GLASS_R0, GLASS_F, KERB_H), G(GLASS_R1, GLASS_F, KERB_H), 0, GLASS_L / 1.2, 0, KERB_D / 0.6)
+quad("photo-granite-riser.jpg", G(GLASS_R1, GLASS_F - KERB_D, 0), G(GLASS_R0, GLASS_F - KERB_D, 0), G(GLASS_R0, GLASS_F - KERB_D, KERB_H), G(GLASS_R1, GLASS_F - KERB_D, KERB_H), 0, GLASS_L / 1.2, 0, KERB_H / 0.3)
+quad("photo-granite-riser.jpg", G(GLASS_R0, GLASS_F, 0), G(GLASS_R0, GLASS_F - KERB_D, 0), G(GLASS_R0, GLASS_F - KERB_D, KERB_H), G(GLASS_R0, GLASS_F, KERB_H), 0, KERB_D / 1.2, 0, KERB_H / 0.3)
+def bar(r0, r1, f0, f1, y0, y1):
+    """A painted steel bar as a box; rail-paint.jpg holds its four tones side by side (facing the room, top, underside, ends)."""
+    def face(a, b, c, d, tone): quad("rail-paint.jpg", a, b, c, d, (tone + 0.5) / 4, (tone + 0.5) / 4, 0.5, 0.5)
+    face(G(r1, f0, y0), G(r0, f0, y0), G(r0, f0, y1), G(r1, f0, y1), 0); face(G(r0, f1, y0), G(r1, f1, y0), G(r1, f1, y1), G(r0, f1, y1), 3)
+    face(G(r1, f0, y1), G(r0, f0, y1), G(r0, f1, y1), G(r1, f1, y1), 1); face(G(r1, f0, y0), G(r0, f0, y0), G(r0, f1, y0), G(r1, f1, y0), 2)
+    face(G(r0, f1, y0), G(r0, f0, y0), G(r0, f0, y1), G(r0, f1, y1), 3); face(G(r1, f0, y0), G(r1, f1, y0), G(r1, f1, y1), G(r1, f0, y1), 3)
+bar(GLASS_R0 + 0.02, GLASS_R1, RAIL_F - 0.025, RAIL_F + 0.025, RAIL_Y - 0.05, RAIL_Y)                       # top rail
+for y in (0.36, 0.49, 0.62, 0.75, 0.88): bar(GLASS_R0 + 0.02, GLASS_R1, RAIL_F - 0.012, RAIL_F + 0.012, y - 0.012, y + 0.012)
+for k in range(5):
+    r = GLASS_R0 + 0.04 + k * (GLASS_L - 0.08) / 4; bar(r - 0.02, r + 0.02, RAIL_F - 0.02, RAIL_F + 0.02, KERB_H, RAIL_Y - 0.05)
 
 bpy.ops.wm.read_factory_settings(use_empty=True)
 for picture, (verts, faces, uvs) in parts.items():
