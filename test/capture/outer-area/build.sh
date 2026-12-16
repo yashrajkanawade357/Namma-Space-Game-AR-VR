@@ -75,9 +75,11 @@ node pipeline/level-floor.mjs "$O/f.glb" "$O/fl.glb" 2>&1 | tail -1
 # leftovers of the overlapping scans hang across the mouth of the toilet corridor (bumps and upright slivers): clear a walking lane through it, and through what is left of the false end wall where the modelled part of that corridor begins (second box);
 # a sheet hangs across the mouth of the side passage near the corridor fire exit (second box), and slivers stand between the
 # reception counter and the glass wall (the remaining boxes): both are open floor in the walkthrough video
-# (last three boxes of --cut: between the reception canopy and the east stairs, and over that flight and its landing, the scans have
+# (last two boxes of --cut: a second copy of a lift door, from another scan, stands 1.5 m behind the lift wall, outside the
+# building; it showed in the overview as a second lift)
+# (the three boxes before those: between the reception canopy and the east stairs, and over that flight and its landing, the scans have
 # up high only dark upright shreds, which hang under the coffered ceiling; everything real that high there is rebuilt)
-node pipeline/clean-mesh.mjs "$O/fl.glb" "$O/g.glb" --triangles 900000 --texture 2048 --debris 0.004 --max-edge 1.0 --cut-clip "2.85,0.45,3.45,2.5,0.12,2.6;2.3,3.1,3.3,3.8,0.12,2.7;2.2,3.8,2.95,4.5,0.12,2.7" --cut "-1.9,-0.1,0.3,0.55,1.12,2.1;-1.9,0.55,0.9,2.7,1.12,2.1;-1.3,0.0,-0.75,0.55,0.04,1.0;3.15,-0.85,3.62,0.35,1.15,2.7;4.6,-1.05,5.45,-0.65,0.95,2.4;4.6,-0.65,5.45,-0.2,0.75,2.4;2.0,-2.6,4.45,1.6,2.45,9;4.3,-3.4,6.0,0.3,2.75,9;4.45,0.3,5.7,1.6,2.8,9" 2>&1 | grep -E "Debris|Output" | cut -c1-170
+node pipeline/clean-mesh.mjs "$O/fl.glb" "$O/g.glb" --triangles 900000 --texture 2048 --debris 0.004 --max-edge 1.0 --cut-clip "2.85,0.45,3.45,2.5,0.12,2.6;2.3,3.1,3.3,3.8,0.12,2.7;2.2,3.8,2.95,4.5,0.12,2.7" --cut "-1.9,-0.1,0.3,0.55,1.12,2.1;-1.9,0.55,0.9,2.7,1.12,2.1;-1.3,0.0,-0.75,0.55,0.04,1.0;3.15,-0.85,3.62,0.35,1.15,2.7;4.6,-1.05,5.45,-0.65,0.95,2.4;4.6,-0.65,5.45,-0.2,0.75,2.4;2.0,-2.6,4.45,1.6,2.45,9;4.3,-3.4,6.0,0.3,2.75,9;4.45,0.3,5.7,1.6,2.8,9;-7.9,7.55,-5.3,9.3;-7.9,7.1,-7.35,7.55" 2>&1 | grep -E "Debris|Output" | cut -c1-170
 # filler in the hall's own finish: white walls top to bottom; the floor and ceiling filler carry pictures cut from the scans
 # (scanned lobby floor tiles, the scanned coffered ceiling seen from below); the solid floor sits just under the scanned one
 # every open edge of the scans is a row of spikes; trim them back to where the surface is solid
@@ -133,7 +135,7 @@ node pipeline/clear-ring.mjs "$O/h0y.glb" "$O/h0yg.glb" --centre "3.8,2.0" --rad
 node pipeline/clear-ring.mjs "$O/h0yg.glb" "$O/h0yh.glb" --centre "3.0,1.8" --radius "0,1.5" --height "1.9,9" 2>&1 | tail -1 | cut -c1-120
 # The glass wall itself. The scans have it wavy (its frames and railing bend like cloth), holed, and dark along the top, and
 # its upper panes stand 0.3 m inside its lower ones. It is straight in the building and runs along the building grid, so it is
-# cleared here, with its railing and kerb and the scraps at its stairs end, and rebuilt straight from its own picture
+# cleared here, with the scraps at its stairs end, and stands flat in its place carrying its own picture, pulled straight
 # (textures/make-glass.py, blender/toilet-corridor.py)
 node pipeline/plain-wall.mjs "$O/h0yh.glb" "$O/h0yi.glb" --from "2.62,5.56" --to "5.64,0.49" --room "0,2" --reach "0.6,1.0" 2>&1 | tail -1 | cut -c1-120
 # The long corridor's wall on the stairs side, from its mouth to the end of the west stairs' pier. The corridor scan has it as a
