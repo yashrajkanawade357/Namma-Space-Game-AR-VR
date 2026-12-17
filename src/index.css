@@ -1,6 +1,6 @@
 @import "tailwindcss";
 
-/* Palette: survey-map neutrals with one route-green accent, same as the team plan. */
+/* Palette ("Daylight"): survey-map neutrals with one route-green accent, same as the team plan. */
 :root {
   --bg: #f5f6f3;
   --surface: #ffffff;
@@ -20,24 +20,9 @@
   --body: "IBM Plex Sans", system-ui, sans-serif;
   --mono: "IBM Plex Mono", ui-monospace, Consolas, monospace;
 }
-@media (prefers-color-scheme: dark) {
-  :root {
-    --bg: #121614;
-    --surface: #1a1f1c;
-    --sunk: #242a26;
-    --fg: #e7ebe8;
-    --muted: #9aa49d;
-    --line: #2f3632;
-    --route: #4fc49c;
-    --route-fg: #8fe0c2;
-    --warn: #e2a24d;
-    --warn-soft: #33270f;
-    --glass: rgba(26, 31, 28, 0.86);
-    --scrim: rgba(0, 0, 0, 0.5);
-    --map-wall: #e7ebe8;
-    --map-low: #5b625d;
-    color-scheme: dark;
-  }
+/* The website wears these "Daylight" colours on every device: it does not turn dark when the device does. */
+:root {
+  color-scheme: light;
 }
 
 /* The Android app's colours ("Ember", asked for with ?skin=ember): warm coral on charcoal, whatever the device's own theme. */
