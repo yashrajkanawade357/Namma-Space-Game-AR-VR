@@ -64,8 +64,11 @@ root.innerHTML = `
         <h1 class="display" id="ar-title">Loading…</h1>
         <p class="ar-note" id="ar-note">Reading the venue and its walkable floor.</p>
         <div id="ar-form" hidden>
-          <label>I am standing at<select id="ar-from"></select></label>
-          <label>and facing<select id="ar-face"></select></label>
+          <details id="ar-where">
+            <summary id="ar-where-says"></summary>
+            <label>I am standing at<select id="ar-from"></select></label>
+            <label id="ar-face-row">and facing<select id="ar-face"></select></label>
+          </details>
           <label>Take me to<select id="ar-to"></select></label>
           <button type="button" class="btn-primary" id="ar-start">Start</button>
         </div>
@@ -323,11 +326,22 @@ function fillForm() {
     $<HTMLSelectElement>("ar-face").innerHTML = options(has(params.get("face")) ?? landmarkFor(start).id);
   };
   setFace();
-  $("ar-from").addEventListener("change", setFace);
+  // Where the visitor stands is not asked: it comes from the code they scanned, else from where their last route left them,
+  // else it is the entrance. It is shown, and can be opened and changed.
+  const how = params.get("from") ? "from the code you scanned" : lastPlace ? "where your last route left you" : "the entrance";
+  const says = () => {
+    const name = (id: string) => pois.find((p) => p.id === $<HTMLSelectElement>(id).value)!.name;
+    $("ar-where-says").textContent = `You are at ${name("ar-from")} (${how}). Change`;
+  };
+  says();
+  $("ar-from").addEventListener("change", () => {
+    setFace();
+    says();
+  });
   $<HTMLSelectElement>("ar-here").innerHTML = `<option value="">…</option>` + options("");
   $<HTMLSelectElement>("ar-next-to").innerHTML = options(toId);
   $("ar-title").textContent = venue.name;
-  $("ar-note").textContent = lastPlace && !params.get("from") ? `You were last near ${lastPlace.name}, so that is filled in. Stand there, face the place named, and choose where to go.` : "Stand at a tagged place, face another one, and choose where to go.";
+  $("ar-note").textContent = "Choose where to go. Once the guide is running you can also tap any place name on the screen.";
   $("ar-form").hidden = false;
 }
 
@@ -521,6 +535,17 @@ async function start() {
   $("ar-mode").hidden = false;
   fitCamera();
   faceAlong(face.position[0] - here.x, face.position[2] - here.z); // the preview needs no aiming; the others are aimed next
+  const wall = { x: from.position[0] - here.x, z: from.position[2] - here.z };
+  if (params.has("scan") && mode !== "preview" && !params.has("manual") && Math.hypot(wall.x, wall.z) > 0.35) {
+    // A code scanned at a place is on the wall there, and whoever scanned it is standing in front of it, facing it: that is
+    // both where they are and which way they face, so nothing is lined up. It also tells this venue's north for later.
+    faceAlong(wall.x, wall.z);
+    await new Promise((r) => setTimeout(r, 400));
+    const h = steadyHeading(compass, performance.now());
+    const f = forward();
+    if (h !== null) remember("north", { sum: (h + THREE.MathUtils.radToDeg(bearing(f.x, f.y)) + 720) % 360, turned });
+    return void aligned(true);
+  }
   if (mode === "sensors" && !params.has("manual")) {
     // The compass says which way the device faces, once one line-up by hand has told this venue's north (kept on this device,
     // for this way of holding it). Then nothing is asked: the guide starts at once. "Line up" is there if it looks wrong.
@@ -580,6 +605,7 @@ function markGoal() {
     const s = label(p.name, "rgba(18,22,20,0.82)", 0.036);
     s.position.set(p.position[0], Math.max(p.position[1], 1.2) + 0.25, p.position[2]);
     s.userData.at = new THREE.Vector2(p.position[0], p.position[2]);
+    s.userData.poi = p.id;
     names.add(s);
   }
 }
@@ -593,8 +619,8 @@ function nextRoute() {
   $("ar-next").hidden = false;
   $("ar-card").hidden = false;
 }
-function go() {
-  const next = pois.find((p) => p.id === $<HTMLSelectElement>("ar-next-to").value);
+function go(id?: string) {
+  const next = pois.find((p) => p.id === (id ?? $<HTMLSelectElement>("ar-next-to").value));
   if (!next) return;
   to = next;
   goal = floorOf(to);
@@ -715,6 +741,55 @@ function fitCamera() {
   camera.updateProjectionMatrix();
 }
 
+// ---------------------------------------------------------------------------------------------- places seen by the camera
+
+/**
+ * A place's code (tools/qr-sheets.py) coming into the camera's view says where the visitor is, with nothing tapped: they are
+ * in front of that place, looking at it. Read with the browser's own code reader where it has one (Chrome on Android); Safari
+ * on an iPad has none, so there the picture is handed to jsQR, twice a second and at a reduced size, which a tablet does
+ * without the view stuttering. The library is fetched only once a guide is running on such a device.
+ */
+type CodeReader = { detect: (source: CanvasImageSource) => Promise<{ rawValue: string }[]> };
+const Reader = (window as unknown as { BarcodeDetector?: new (o: { formats: string[] }) => CodeReader }).BarcodeDetector;
+const reader = Reader && !params.has("jsqr") ? new Reader({ formats: ["qr_code"] }) : null;
+let lastLook = 0, lastSeen = "", lastSeenAt = 0, looking = false;
+let jsqr: typeof import("jsqr").default | null = null;
+const still = document.createElement("canvas");
+const stillG = still.getContext("2d", { willReadFrequently: true });
+function lookForCodes(now: number) {
+  if (looking || mode !== "sensors" || !guiding || now - lastLook < 500 || video.readyState < 2 || !video.videoWidth) return;
+  lastLook = now;
+  looking = true;
+  const done = () => (looking = false);
+  if (reader) return void reader.detect(video).then((found) => found.forEach((c) => seenCode(c.rawValue, now))).catch(() => undefined).finally(done);
+  if (!jsqr) return void import("jsqr").then((m) => (jsqr = m.default)).catch(() => undefined).finally(done);
+  if (stillG) {
+    const k = Math.min(1, 720 / Math.max(video.videoWidth, video.videoHeight));
+    still.width = Math.round(video.videoWidth * k);
+    still.height = Math.round(video.videoHeight * k);
+    stillG.drawImage(video, 0, 0, still.width, still.height);
+    const found = jsqr(stillG.getImageData(0, 0, still.width, still.height).data, still.width, still.height, { inversionAttempts: "dontInvert" });
+    if (found?.data) seenCode(found.data, now);
+  }
+  done();
+}
+function seenCode(text: string, now: number) {
+  let u: URL;
+  try {
+    u = new URL(text);
+  } catch {
+    return;
+  }
+  const p = u.searchParams.get("venue") === venue.id ? pois.find((x) => x.id === u.searchParams.get("from")) : undefined;
+  if (!p || (p.id === lastSeen && now - lastSeenAt < 8000)) return;
+  [lastSeen, lastSeenAt] = [p.id, now];
+  const f = floorOf(p);
+  standAt({ x: f.x, z: f.z, y: f.y });
+  if (Math.hypot(p.position[0] - f.x, p.position[2] - f.z) > 0.35) faceAlong(p.position[0] - f.x, p.position[2] - f.z);
+  lastRoute = 0;
+  $("ar-mode").textContent = `Seen by the camera: you are at ${p.name}`;
+}
+
 const keys = new Set<string>();
 let last = performance.now();
 function frame(now: number) {
@@ -731,6 +806,7 @@ function frame(now: number) {
     camera.position.set(pos.x, level + eye, pos.y);
   }
   if (guiding) {
+    lookForCodes(now);
     guide(now);
     feet.position.set(pos.x, level + 0.04, pos.y);
     ribbonMap.offset.y -= dt * 0.9;
@@ -755,7 +831,22 @@ const trimEye = (by: number) => {
 $("ar-lower").addEventListener("click", () => trimEye(0.08));
 $("ar-raise").addEventListener("click", () => trimEye(-0.08));
 $("ar-end").addEventListener("click", nextRoute);
-$("ar-go").addEventListener("click", go);
+$("ar-go").addEventListener("click", () => go());
+
+/** The place whose name on the screen is nearest a tap, if one is close enough to have been meant. */
+function placeAt(clientX: number, clientY: number): string | null {
+  const r = canvas.getBoundingClientRect();
+  const cam = mode === "xr" ? renderer.xr.getCamera() : camera;
+  let best: string | null = null, bestD = 64; // a finger's width, in CSS pixels
+  for (const s of names.children) {
+    if (!s.visible) continue;
+    const v = s.getWorldPosition(tmpV).project(cam);
+    if (v.z > 1 || v.z < -1) continue; // behind the camera
+    const d = Math.hypot(r.left + ((v.x + 1) / 2) * r.width - clientX, r.top + ((1 - v.y) / 2) * r.height - clientY);
+    if (d < bestD) [best, bestD] = [s.userData.poi as string, d];
+  }
+  return best;
+}
 $("ar-restart").addEventListener("click", () => window.location.reload());
 $("ar-realign").addEventListener("click", () => {
   // by hand again, from a tagged place: the compass is not asked this time
@@ -778,7 +869,9 @@ map.addEventListener("click", (e) => {
   if (p) standAt({ x: p.x, z: p.z, y: p.y });
 });
 let drag: { x: number; y: number } | null = null;
+let press: { x: number; y: number; t: number } | null = null;
 canvas.addEventListener("pointerdown", (e) => {
+  press = { x: e.clientX, y: e.clientY, t: performance.now() };
   if (mode !== "preview") return;
   drag = { x: e.clientX, y: e.clientY };
   canvas.setPointerCapture(e.pointerId);
@@ -789,7 +882,15 @@ canvas.addEventListener("pointermove", (e) => {
   previewPitch = THREE.MathUtils.clamp(previewPitch + (e.clientY - drag.y) * 0.004, -1.2, 1.2);
   drag = { x: e.clientX, y: e.clientY };
 });
-canvas.addEventListener("pointerup", () => (drag = null));
+canvas.addEventListener("pointerup", (e) => {
+  drag = null;
+  // a tap, not a drag: on a place's name it means "take me there"
+  if (guiding && press && Math.hypot(e.clientX - press.x, e.clientY - press.y) < 10 && performance.now() - press.t < 600) {
+    const id = placeAt(e.clientX, e.clientY);
+    if (id) go(id);
+  }
+  press = null;
+});
 window.addEventListener("keydown", (e) => keys.add(e.code));
 window.addEventListener("keyup", (e) => keys.delete(e.code));
 window.addEventListener("resize", fitCamera);

@@ -162,3 +162,9 @@
 [hidden] {
   display: none !important;
 }
+
+/* Where the visitor stands is filled in for them: one line that opens if they want to change it. */
+#ar-where { margin-bottom: 10px; }
+#ar-where summary { cursor: pointer; font-size: 13px; color: var(--muted, #5d6662); list-style: none; text-decoration: underline dotted; }
+#ar-where summary::-webkit-details-marker { display: none; }
+#ar-where[open] summary { margin-bottom: 8px; }
