@@ -1,3 +1,4 @@
+import { cue, speak, voiceWanted } from "../nav/voice";
 import * as THREE from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { loadVenue, venueIdFromUrl } from "../venue/loadVenue";
@@ -489,6 +490,7 @@ function aligned() {
 let route: Point[] = [];
 let lastRoute = 0;
 let arrived = false;
+let saidKey = "";
 function guide(now: number) {
   if (mode === "xr") {
     const c = renderer.xr.getCamera().getWorldPosition(tmpV);
@@ -505,6 +507,12 @@ function guide(now: number) {
   const next = nextInstruction(route, left);
   arrived = next.turn === "arrive";
   $("ar-text").textContent = arrived ? `You have arrived: ${to.name}` : next.text;
+  if (voiceWanted()) {
+    // spoken as in the 3D view: each turn when it comes up, when it is a few steps away and when it is time to make it
+    const c = arrived ? { key: "arrive", text: `You have arrived at ${to.name}` } : cue(next);
+    if (c.key !== saidKey) speak((saidKey ? "" : `Route to ${to.name}. `) + c.text + ".");
+    saidKey = c.key;
+  }
   $("ar-sub").textContent = arrived ? "" : `${to.name} · ${left < 10 ? left.toFixed(1) : Math.round(left)} m · ${etaLabel(left)}`;
   for (const s of names.children) {
     const d = (s.userData.at as THREE.Vector2).distanceTo(pos);

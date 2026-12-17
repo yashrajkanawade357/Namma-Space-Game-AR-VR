@@ -1,3 +1,4 @@
+import { voiceWanted } from "./nav/voice";
 import { create } from "zustand";
 import type { Poi } from "./poi/types";
 import type { Instruction } from "./nav/guidance";
@@ -46,6 +47,8 @@ interface AppState {
   /** True once the browser has refused to capture the mouse (an embedded browser, a frame without the permission): looking is then by dragging, or Q and E. */
   mouseLockRefused: boolean;
   helpOpen: boolean;
+  /** The spoken guide for visitors who cannot see the screen (src/nav/voice.ts). */
+  voiceGuide: boolean;
   settingsOpen: boolean;
   speed: number;
   quality: Quality;
@@ -80,6 +83,7 @@ export const useApp = create<AppState>((set) => ({
   walking: false,
   mouseLockRefused: false,
   helpOpen: true,
+  voiceGuide: voiceWanted(),
   settingsOpen: false,
   speed: 1.6,
   quality: "medium",
