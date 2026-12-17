@@ -136,9 +136,10 @@ export default function VrHud({ venue, canvas }: { venue: VenueConfig; canvas: H
           <p className="max-w-2xl rounded-xl bg-black/70 px-4 py-2 text-center text-[15px] leading-snug text-white">{caption}</p>
         </div>
       )}
-      <div className="pointer-events-auto absolute bottom-3 right-3 flex flex-wrap items-center justify-end gap-2">
+      {/* Kept clear of the joystick in the bottom left corner of a phone. */}
+      <div className={"pointer-events-auto absolute bottom-3 right-3 flex flex-wrap items-center justify-end gap-2 " + (touch ? "max-w-[calc(100%-9rem)]" : "")}>
         <span className="chip">
-          {sensors === "on" ? `Motion on · ${steps} steps` : sensors === "off" ? (touch ? "No motion sensors: drag to look, joystick to walk" : "Mouse to look · W A S D to walk") : "Waiting for motion…"}
+          {sensors === "on" ? `Motion on · ${steps} steps` : sensors === "off" ? (touch ? "Drag to look · joystick to walk" : "Mouse to look · W A S D to walk") : "Waiting for motion…"}
         </span>
         {/* The way to the hall, drawn on the floor as in the AR guide. */}
         {hall && navReady && !routing && !lecture && (
@@ -155,7 +156,7 @@ export default function VrHud({ venue, canvas }: { venue: VenueConfig; canvas: H
           Exit VR
         </a>
         <button type="button" className="chip !border-[var(--route)] !font-semibold !text-[var(--route-fg)]" onClick={() => glasses(true)}>
-          Split view (VR glasses)
+          {touch ? "Split view" : "Split view (VR glasses)"}
         </button>
       </div>
     </div>

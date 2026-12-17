@@ -237,13 +237,15 @@ async function start() {
     (el as HTMLElement).style.opacity = String(clamp01(opacity));
     (el as HTMLElement).style.visibility = opacity <= 0.001 ? "hidden" : "visible";
   };
-  /** Where a point of the venue falls on the screen, in pixels. */
+  /** The picture's size in pixels. On a phone held upright it is drawn on its side, so it is as wide as the screen is tall. */
+  let wide = window.innerWidth, tall = window.innerHeight;
+  /** Where a point of the venue falls on the picture, in pixels. */
   const spot = new THREE.Vector3();
   const onScreen = (p: THREE.Vector3 | number[]) => {
     if (Array.isArray(p)) spot.set(p[0], p[1], p[2]);
     else spot.copy(p);
     spot.project(camera);
-    return { x: (spot.x * 0.5 + 0.5) * window.innerWidth, y: (-spot.y * 0.5 + 0.5) * window.innerHeight };
+    return { x: (spot.x * 0.5 + 0.5) * wide, y: (-spot.y * 0.5 + 0.5) * tall };
   };
 
   $("steps").innerHTML = Array.from({ length: steps + 1 }, () => `<i></i>`).join("");
@@ -374,7 +376,7 @@ async function start() {
     let drawn = "", tags = "";
     if (hud.zone >= 0 && blur < 0.3) {
       const z = zones[hud.zone], k = ramp(hud.u, 1.1, 1.9), p = onScreen(z.at);
-      const r = $("panel").getBoundingClientRect(), sx = r.left, sy = r.top + r.height * 0.5, mx = sx - 60;
+      const panelBox = $("panel"), sx = panelBox.offsetLeft, sy = panelBox.offsetTop + panelBox.offsetHeight * 0.5, mx = sx - 60;
       const ex = mx + (p.x - mx) * k, ey = sy + (p.y - sy) * k;
       const pulse = 9 + ((hud.u * 0.9) % 1) * 16;
       drawn += `<polyline points="${sx},${sy} ${mx},${sy} ${ex.toFixed(1)},${ey.toFixed(1)}" fill="none" stroke="#5fd0ff" stroke-width="1.3" opacity="${(0.85 * hud.panel).toFixed(2)}"/>`;
@@ -397,7 +399,15 @@ async function start() {
   $("legend").innerHTML = zones.map((z, i) => `<div><span><i>${pad(i + 1)}</i>${z.title}</span><b>${z.walk.toFixed(1)} m</b></div>`).join("") + `<div><span style="color:#6f93b3">walking distance from the entrance</span></div>`;
 
   const fit = () => {
-    const w = window.innerWidth, h = window.innerHeight;
+    // The introduction is a wide picture. A phone held upright shows it turned a quarter, filling the screen,
+    // to be watched with the phone on its side.
+    const upright = window.innerHeight > window.innerWidth * 1.15;
+    const w = (wide = upright ? window.innerHeight : window.innerWidth), h = (tall = upright ? window.innerWidth : window.innerHeight);
+    const stage = root.querySelector<HTMLElement>("#intro")!;
+    stage.style.width = `${w}px`;
+    stage.style.height = `${h}px`;
+    stage.style.transform = upright ? "rotate(90deg) translateY(-100%)" : "";
+    stage.style.setProperty("--u", `${Math.min(w, h * 1.778) / 100}px`);
     renderer.setSize(w, h, false);
     composer.setPixelRatio(renderer.getPixelRatio());
     composer.setSize(w, h);

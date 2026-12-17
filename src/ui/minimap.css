@@ -66,3 +66,16 @@
   .floor-places { flex: 1 1 43%; border-left: 0; border-top: 1px solid #d5ddd3; }
   .floor-header { padding: 12px 16px; }
 }
+
+/* A phone: the floor map is a small tile under the top bar, out of the way of the thumbs. */
+@media (max-width: 639px) {
+  .floor-mini { width: 92px; top: 148px; }
+  .floor-thumb { height: 92px; }
+  .floor-caption { display: none; }
+}
+/* A phone held sideways: little height to spare, so the same small tile, tucked under the top bar. */
+@media (max-height: 480px) and (min-width: 640px) {
+  .floor-mini { position: absolute; right: 12px; top: 64px; bottom: auto; width: 96px; border-radius: 12px; }
+  .floor-thumb { height: 84px; }
+  .floor-caption { display: none; }
+}

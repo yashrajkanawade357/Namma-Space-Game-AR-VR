@@ -117,3 +117,11 @@
   left: calc(50% - 0.75px);
   width: 1.5px;
 }
+
+/* A phone held sideways has little height: the pictures in the character picker shrink so the panels fit. */
+@media (max-height: 480px) {
+  .play-char { padding: 5px 4px; }
+  .play-char img { max-width: 54px; margin-bottom: 2px; }
+  .play-char span { display: none; }
+  .play-fire { width: 76px; height: 76px; }
+}

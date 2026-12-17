@@ -5,7 +5,7 @@ import { playing } from "./play/mode";
 import { useVr, vr } from "./vr/mode";
 import { Canvas } from "@react-three/fiber";
 import * as THREE from "three";
-import { QUALITY_DPR, useApp } from "./store";
+import { QUALITY_DPR, isTouchDevice, useApp } from "./store";
 import { loadVenue, venueIdFromUrl } from "./venue/loadVenue";
 import type { VenueConfig } from "./venue/types";
 import { SCAN_SKY, VenueScene } from "./scene/VenueScene";
@@ -17,6 +17,9 @@ import { PoiEditorPanel } from "./ui/PoiEditorPanel";
 import { useDeepLink } from "./nav/useDeepLink";
 
 const importing = new URLSearchParams(location.search).has("import");
+// A match on a phone needs the whole screen for its own controls: the top bar and the floor map stay away
+// (the way out is in the arena's own panels).
+const pocketMatch = playing && isTouchDevice();
 // The arena (?play) is loaded only when asked for.
 const PlayHud = lazy(() => import("./play/PlayHud"));
 // So is the VR walk (?vr).
@@ -85,16 +88,16 @@ export default function App() {
         <div className={"hud pointer-events-none absolute inset-0 z-20 flex flex-col" + (split ? " hidden" : "")}>
           <div className="flex items-start justify-between gap-3">
             <div className="flex min-w-0 flex-1 flex-wrap items-start gap-2">
-              <TopBar venue={venue} isDemo={isDemo} />
+              {!pocketMatch && <TopBar venue={venue} isDemo={isDemo} />}
               {pois > 0 && !playing && <SearchButton />}
               {!playing && <TagPlacesButton venueId={venue.id} />}
             </div>
-            <Minimap slice={slice} venue={venue} />
+            {!pocketMatch && <Minimap slice={slice} venue={venue} />}
           </div>
           <div className="mt-3 flex items-start justify-between gap-3">
             <PoiEditorPanel />
             <div className="ml-auto">
-              <SettingsPanel venueId={venue.id} />
+              {!pocketMatch && <SettingsPanel venueId={venue.id} />}
             </div>
           </div>
           <div className="mt-auto flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">

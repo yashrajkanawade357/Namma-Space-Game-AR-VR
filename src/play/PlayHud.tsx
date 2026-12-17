@@ -268,7 +268,7 @@ function MatchHud({ onMenu }: { onMenu: () => void }) {
       {scoped && alive && <div className="play-scope" />}
       {hitToken > 0 && <div key={"h" + hitToken} className="play-hit" />}
 
-      <div className="play-glass absolute left-1/2 top-16 flex -translate-x-1/2 items-center gap-3 px-3 py-1.5 text-[12px]">
+      <div className={"play-glass absolute left-1/2 flex -translate-x-1/2 items-center whitespace-nowrap " + (touch ? "top-2 gap-2 px-2.5 py-1 text-[11px]" : "top-16 gap-3 px-3 py-1.5 text-[12px]")}>
         <span>
           You <b className="tabular-nums">{me?.kills ?? 0}</b>
         </span>
@@ -278,11 +278,11 @@ function MatchHud({ onMenu }: { onMenu: () => void }) {
           </span>
         )}
         <span className="opacity-70">First to {FRAG_LIMIT}</span>
-        {!solo && <span className="opacity-70">Room {room}</span>}
+        {!solo && !touch && <span className="opacity-70">Room {room}</span>}
         {!solo && <span>{mic ? "🎙 on" : "🎙 off (T)"}</span>}
       </div>
 
-      <ul className="absolute right-3 top-72 flex flex-col items-end gap-1 text-[12px]">
+      <ul className={"absolute flex flex-col items-end gap-1 " + (touch ? "right-2 top-[6.6rem] max-w-[60%] text-[11px]" : "right-3 top-72 text-[12px]")}>
         {feed.map((f) => (
           <li key={f.key} className={"play-glass px-2 py-1 " + (f.mine ? "!border-[rgb(79_230_255/0.7)]" : "")}>
             {f.text}
@@ -290,7 +290,8 @@ function MatchHud({ onMenu }: { onMenu: () => void }) {
         ))}
       </ul>
 
-      <div className="play-glass absolute bottom-4 left-4 w-44 px-3 py-2 max-sm:bottom-40">
+      {/* On a phone the thumbs own the bottom of the screen, so health and ammunition sit in the top corners. */}
+      <div className={"play-glass absolute " + (touch ? "left-2 top-11 w-28 px-2 py-1" : "bottom-4 left-4 w-44 px-3 py-2")}>
         <div className="flex items-baseline justify-between text-[11px] opacity-80">
           <span>Health</span>
           <b className="text-[15px] tabular-nums">{hp}</b>
@@ -300,7 +301,7 @@ function MatchHud({ onMenu }: { onMenu: () => void }) {
         </div>
       </div>
 
-      <div className="play-glass absolute bottom-4 right-4 px-3 py-2 text-right max-sm:bottom-40">
+      <div className={"play-glass absolute text-right " + (touch ? "right-2 top-11 px-2 py-1" : "bottom-4 right-4 px-3 py-2")}>
         <div className="text-[11px] opacity-80">{reloading ? "Reloading" : "Rifle"}</div>
         <div className="tabular-nums">
           <b className="text-[22px]" style={{ color: ammo <= 6 ? "#ff8a7a" : undefined }}>{ammo}</b>
@@ -309,19 +310,21 @@ function MatchHud({ onMenu }: { onMenu: () => void }) {
       </div>
 
       {touch && (
-        <div className="pointer-events-auto absolute bottom-28 right-5 flex flex-col items-center gap-3">
-          <button type="button" className="play-glass px-3 py-1.5 text-[12px]" onClick={() => reload()}>
-            Reload
-          </button>
-          <button type="button" className="play-glass px-3 py-1.5 text-[12px]" aria-pressed={scoped} onClick={() => setScope(!scoped)}>
-            {scoped ? "Scope off" : "Scope"}
-          </button>
+        <div className="pointer-events-auto absolute bottom-5 right-4 flex items-end gap-3">
+          <div className="flex flex-col gap-2">
+            <button type="button" className="play-glass px-3 py-2 text-[12px]" aria-pressed={scoped} onClick={() => setScope(!scoped)}>
+              {scoped ? "Scope off" : "Scope"}
+            </button>
+            <button type="button" className="play-glass px-3 py-2 text-[12px]" onClick={() => reload()}>
+              Reload
+            </button>
+          </div>
           <button type="button" className="play-fire" onPointerDown={fire(true)} onPointerUp={fire(false)} onPointerCancel={fire(false)} onPointerLeave={fire(false)}>
             FIRE
           </button>
         </div>
       )}
-      <div className="pointer-events-auto absolute left-1/2 top-28 flex -translate-x-1/2 gap-2">
+      <div className="pointer-events-auto absolute left-1/2 top-11 flex -translate-x-1/2 gap-2 whitespace-nowrap">
         {touch && (
           <button type="button" className="play-glass px-3 py-1 text-[12px]" onClick={onMenu}>
             Menu

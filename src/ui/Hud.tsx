@@ -27,18 +27,19 @@ export function TopBar({ venue, isDemo }: { venue: VenueConfig; isDemo: boolean 
     else void document.documentElement.requestFullscreen?.().catch(() => undefined);
   };
   return (
-    <header className="panel pointer-events-auto flex items-center gap-3 px-3 py-2">
+    <header className="panel pointer-events-auto flex flex-wrap items-center gap-x-3 gap-y-1.5 px-3 py-2 max-sm:w-full max-sm:gap-x-2">
       <a href="/" className="chip !border-[var(--line)] !bg-transparent !text-[var(--fg)]" aria-label="Return to the Doorway home page" title="Return to the Doorway home page">
         <span aria-hidden="true">←</span><span className="hidden sm:inline">Home</span>
       </a>
-      <div className="display hidden text-[15px] leading-none sm:block">
+      <div className="display hidden text-[15px] leading-none sm:block [@media(max-height:480px)]:!hidden">
         Door<span className="text-[var(--route)]">/</span>way
       </div>
       <div className="hidden h-5 w-px bg-[var(--line)] sm:block" />
       <VenueSwitcher venue={venue} />
       {isDemo && <span className="chip chip-warn hidden sm:inline-flex">Demo layout, not a scan</span>}
-      <div className="ml-auto flex items-center gap-1">
-        <a className="chip" href="?import" title="Import a local GLB">Import GLB</a>
+      {/* On a phone this group drops to a second row; what a phone has no use for (a file to import, full screen) is left out there. */}
+      <div className="ml-auto flex flex-wrap items-center justify-end gap-1">
+        <a className="chip max-sm:hidden [@media(max-height:480px)]:hidden" href="?import" title="Import a local GLB">Import GLB</a>
         {/* The arena: meet friends inside this venue and play a match (src/play). */}
         {!venue.local && (
           <a href={playing ? `?venue=${venue.id}` : `?venue=${venue.id}&play`} target={playing ? undefined : "_blank"} rel="noopener" className="chip !border-[var(--route)] !font-semibold !text-[var(--route-fg)]" title={playing ? "Leave the arena and walk the venue" : "Arena: play a match here with friends"}>
@@ -61,7 +62,7 @@ export function TopBar({ venue, isDemo }: { venue: VenueConfig; isDemo: boolean 
           <path d="M12 3 3 8l9 5 9-5-9-5Z" />
           <path d="m3 13 9 5 9-5" />
         </IconButton>
-        <IconButton label={isFs ? "Exit full screen" : "Full screen"} pressed={isFs} onClick={toggleFs}>
+        <IconButton label={isFs ? "Exit full screen" : "Full screen"} pressed={isFs} onClick={toggleFs} className="max-sm:hidden [@media(max-height:480px)]:hidden">
           <path d="M8 3H5a2 2 0 0 0-2 2v3M21 8V5a2 2 0 0 0-2-2h-3M3 16v3a2 2 0 0 0 2 2h3M16 21h3a2 2 0 0 0 2-2v-3" />
         </IconButton>
         {voiceGuideAvailable() && (
@@ -117,7 +118,7 @@ function VenueSwitcher({ venue }: { venue: VenueConfig }) {
   }, [open]);
 
   const title = (
-    <div className="min-w-0 max-w-[180px] text-left sm:max-w-[230px] lg:max-w-[340px]">
+    <div className="min-w-0 max-w-[230px] text-left lg:max-w-[340px]">
       <div className="truncate text-[13px] font-semibold leading-tight">{venue.name}</div>
       {venue.subtitle && <div className="truncate text-[11px] leading-tight text-[var(--muted)]">{venue.subtitle}</div>}
     </div>
@@ -163,9 +164,9 @@ function VenueSwitcher({ venue }: { venue: VenueConfig }) {
   );
 }
 
-function IconButton({ label, onClick, pressed, children }: { label: string; onClick: () => void; pressed?: boolean; children: React.ReactNode }) {
+function IconButton({ label, onClick, pressed, children, className = "" }: { label: string; onClick: () => void; pressed?: boolean; children: React.ReactNode; className?: string }) {
   return (
-    <button type="button" className="icon-btn" aria-label={label} title={label} aria-pressed={pressed} onClick={onClick}>
+    <button type="button" className={"icon-btn " + className} aria-label={label} title={label} aria-pressed={pressed} onClick={onClick}>
       <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
         {children}
       </svg>
@@ -273,7 +274,7 @@ export function HelpOverlay({ canvas, venue }: { canvas: HTMLCanvasElement | nul
       ];
   return (
     <div className="pointer-events-auto absolute inset-0 z-30 grid place-items-center bg-[var(--scrim)] p-4">
-      <div className="panel w-full max-w-sm p-5">
+      <div className="panel max-h-[calc(100dvh-2rem)] w-full max-w-sm overflow-y-auto p-5">
         <p className="eyebrow">Free roam</p>
         <h2 className="display mt-1 text-[22px] leading-tight">Walk through {venue.name}</h2>
         <p className="mt-2 text-[13px] text-[var(--muted)]">{venue.local ? "Search for Waypoint to follow a test route. Use Tag places to add your own destinations." : "You'll start at the entrance. Walls and furniture block you, just like the real space."}</p>
@@ -290,7 +291,13 @@ export function HelpOverlay({ canvas, venue }: { canvas: HTMLCanvasElement | nul
         <button type="button" className="btn-primary mt-5 w-full" onClick={() => requestWalk(canvas)} autoFocus>
           Start walking
         </button>
-        {venue.credits?.length ? <p className="mt-3 text-[11px] text-[var(--muted)]">Credits: {venue.credits.join(", ")}</p> : null}
+        {/* The credits can run to a page: they open on request, so the panel fits a phone. */}
+        {venue.credits?.length ? (
+          <details className="mt-3 text-[11px] text-[var(--muted)]">
+            <summary className="cursor-pointer select-none">Credits</summary>
+            <p className="mt-1.5">{venue.credits.join(", ")}</p>
+          </details>
+        ) : null}
       </div>
     </div>
   );
