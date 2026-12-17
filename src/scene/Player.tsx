@@ -299,7 +299,7 @@ export function Player({ venue, collider }: { venue: VenueConfig; collider: THRE
 
     camera.position.copy(body.position);
     camera.position.y += bob;
-    tmp.euler.set(body.pitch, body.yaw, 0);
+    tmp.euler.set(body.pitch, body.yaw, playerView.tilt && playerView.gaze ? playerView.gaze.roll : 0);
     camera.quaternion.setFromEuler(tmp.euler);
     playerView.position.copy(body.position);
     playerView.quaternion.copy(camera.quaternion);

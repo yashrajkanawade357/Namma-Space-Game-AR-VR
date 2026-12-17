@@ -31,6 +31,8 @@ export default function App() {
   const pois = useApp((s) => s.pois.length);
   // In split view the page's own panels would sit across both eyes' pictures: they step aside.
   const split = useVr((s) => s.split);
+  // While the VR lecture is on, the place card and the route panel leave the floor to the lecturer's captions.
+  const lecture = useVr((s) => s.lecture);
   useDeepLink();
 
   useEffect(() => {
@@ -98,7 +100,7 @@ export default function App() {
           <div className="mt-auto flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
             <div className="flex items-end gap-3">
               <Joystick />
-              {!playing && <PoiCard />}
+              {!playing && !lecture && <PoiCard />}
             </div>
             <div className="sm:absolute sm:bottom-3 sm:left-1/2 sm:-translate-x-1/2">
               {!playing && <NavPanel />}

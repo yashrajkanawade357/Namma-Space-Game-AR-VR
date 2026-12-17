@@ -2,7 +2,7 @@ import { useEffect } from "react";
 import { isTouchDevice, useApp } from "../store";
 import { playerView } from "../scene/playerView";
 import type { VenueConfig } from "../venue/types";
-import { useVr } from "./mode";
+import { eyeLayout, setEyes, useVr } from "./mode";
 import { startNavigation } from "../nav/runtime";
 
 type Asker = { requestPermission?: () => Promise<string> };
@@ -22,10 +22,13 @@ export default function VrHud({ venue, canvas }: { venue: VenueConfig; canvas: H
   const caption = useVr((s) => s.caption);
   const loading = useApp((s) => s.loading);
   const view = useApp((s) => s.view);
-  const hall = useApp((s) => s.pois.find((p) => p.id === "seating"));
+  // The front of the hall is the place to hear a lecture from: close enough to read the slides.
+  const hall = useApp((s) => s.pois.find((p) => p.id === "front-of-hall") ?? s.pois.find((p) => p.id === "seating"));
   const navReady = useApp((s) => s.navReady);
   const routing = useApp((s) => !!s.nav);
   const lecture = useVr((s) => s.lecture);
+  const held = useVr((s) => s.held);
+  const eyesMm = useVr((s) => s.eyesMm);
   const touch = isTouchDevice();
 
   // No fly-through before the walk: straight to the eyes.
@@ -63,7 +66,7 @@ export default function VrHud({ venue, canvas }: { venue: VenueConfig; canvas: H
               <b>Full view</b>: the screen is your window into the scan.
             </li>
             <li>
-              <b>Split view</b>: one picture for each eye, for VR glasses.
+              <b>Split view</b>: for a phone in VR glasses, a lens-corrected picture for each eye.
             </li>
             <li>
               <b>Lecture</b>: walk to the auditorium and a lecturer comes on stage.
@@ -80,47 +83,79 @@ export default function VrHud({ venue, canvas }: { venue: VenueConfig; canvas: H
       </div>
     );
 
-  return (
-    <div className="pointer-events-none absolute inset-0 z-30 select-none">
-      {caption && !split && (
-        <div className="absolute inset-x-0 bottom-24 flex justify-center px-4">
-          <p className="max-w-2xl rounded-xl bg-black/70 px-4 py-2 text-center text-[15px] leading-snug text-white">{caption}</p>
-        </div>
-      )}
-      {/* In split view each eye gets its own caption. */}
-      {caption && split && (
-        <div className="absolute inset-x-0 bottom-10 grid grid-cols-2">
-          {[0, 1].map((eye) => (
-            <p key={eye} className="mx-auto max-w-[80%] rounded-lg bg-black/70 px-3 py-1.5 text-center text-[12px] leading-snug text-white">
+  const lay = eyeLayout(window.innerWidth, window.innerHeight, eyesMm);
+  const glasses = (on: boolean) => {
+    useVr.setState({ split: on });
+    // Glasses want the whole screen, lying on its side, and awake.
+    try {
+      if (on) {
+        void document.documentElement.requestFullscreen?.().catch(() => undefined);
+        void (screen.orientation as unknown as { lock?: (o: string) => Promise<void> } | undefined)?.lock?.("landscape")?.catch(() => undefined);
+        void (navigator as unknown as { wakeLock?: { request: (t: string) => Promise<unknown> } }).wakeLock?.request("screen").catch(() => undefined);
+      } else if (document.fullscreenElement) void document.exitFullscreen?.().catch(() => undefined);
+    } catch {
+      /* a browser without these: the picture still splits */
+    }
+  };
+
+  if (split)
+    return (
+      <div className="pointer-events-none absolute inset-0 z-30 select-none">
+        {/* Each eye gets the caption, in the middle of its own picture. */}
+        {caption &&
+          [-1, 1].map((side) => (
+            <p
+              key={side}
+              className="absolute -translate-x-1/2 rounded-lg bg-black/70 px-2 py-1 text-center text-[11px] leading-snug text-white"
+              style={{ left: `calc(50% + ${(side * lay.sep) / 2}px)`, top: `calc(50% + ${lay.eyeH * 0.2}px)`, width: lay.sep * 0.62 }}
+            >
               {caption}
             </p>
           ))}
+        <div className="pointer-events-auto absolute bottom-1 left-1/2 flex -translate-x-1/2 items-center gap-1 opacity-70">
+          <button type="button" className="chip !px-2" aria-label="Pictures closer together" onClick={() => setEyes(eyesMm - 2)}>
+            −
+          </button>
+          <span className="chip !px-2 tabular-nums" title="Distance between the two pictures: match it to your eyes">
+            {eyesMm} mm
+          </span>
+          <button type="button" className="chip !px-2" aria-label="Pictures further apart" onClick={() => setEyes(eyesMm + 2)}>
+            +
+          </button>
+          <button type="button" className="chip !border-[var(--route)] !font-semibold !text-[var(--route-fg)]" onClick={() => glasses(false)}>
+            Full view
+          </button>
+        </div>
+      </div>
+    );
+
+  return (
+    <div className="pointer-events-none absolute inset-0 z-30 select-none">
+      {caption && (
+        <div className="absolute inset-x-0 bottom-40 flex justify-center px-4">
+          <p className="max-w-2xl rounded-xl bg-black/70 px-4 py-2 text-center text-[15px] leading-snug text-white">{caption}</p>
         </div>
       )}
-      <div className={"pointer-events-auto absolute flex items-center gap-2 " + (split ? "bottom-2 left-1/2 -translate-x-1/2 opacity-60" : "bottom-3 right-3")}>
-        {!split && (
-          <span className="chip">
-            {sensors === "on" ? `Motion on · ${steps} steps` : sensors === "off" ? (touch ? "No motion sensors: drag to look, joystick to walk" : "Mouse to look · W A S D to walk") : "Waiting for motion…"}
-          </span>
-        )}
+      <div className="pointer-events-auto absolute bottom-3 right-3 flex flex-wrap items-center justify-end gap-2">
+        <span className="chip">
+          {sensors === "on" ? `Motion on · ${steps} steps` : sensors === "off" ? (touch ? "No motion sensors: drag to look, joystick to walk" : "Mouse to look · W A S D to walk") : "Waiting for motion…"}
+        </span>
         {/* The way to the hall, drawn on the floor as in the AR guide. */}
-        {!split && hall && navReady && !routing && !lecture && (
+        {hall && navReady && !routing && !lecture && (
           <button type="button" className="chip" onClick={() => startNavigation(hall.id, { preview: false })}>
             Guide me to the lecture
           </button>
         )}
-        {!split && sensors === "on" && (
-          <button type="button" className="chip" onClick={() => useVr.setState((s) => ({ recentre: s.recentre + 1 }))}>
-            Recentre
+        {sensors === "on" && (
+          <button type="button" className={"chip" + (held ? " chip-warn" : "")} aria-pressed={held} title="At the edge of your space: pause, turn yourself round, then carry on" onClick={() => useVr.setState({ held: !held })}>
+            {held ? "Turning paused: tap to carry on" : "Pause turning"}
           </button>
         )}
-        {!split && (
-          <a href={`?venue=${venue.id}`} className="chip">
-            Exit VR
-          </a>
-        )}
-        <button type="button" className="chip !border-[var(--route)] !font-semibold !text-[var(--route-fg)]" aria-pressed={split} onClick={() => useVr.setState({ split: !split })}>
-          {split ? "Full view" : "Split view"}
+        <a href={`?venue=${venue.id}`} className="chip">
+          Exit VR
+        </a>
+        <button type="button" className="chip !border-[var(--route)] !font-semibold !text-[var(--route-fg)]" onClick={() => glasses(true)}>
+          Split view (VR glasses)
         </button>
       </div>
     </div>
