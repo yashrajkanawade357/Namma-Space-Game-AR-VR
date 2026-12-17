@@ -34,7 +34,8 @@ PIECES = [
 # Objects to lift out of each scan, as boxes on the venue's grid: x from, x to, y from, y to, z from, z to. The pivoting side panels
 # were tried and left out: seen edge-on by the scanner, they came out as thin blades and blobs.
 CUTS = {
-    "scan-stage": [("scan-riser", (-2.1, 1.3, 0.5, 1.15, -5.68, -3.85)),          # the stage curtains are not cut out: the captures smeared them, so the modelled velvet ones are shown
+    "scan-stage": [# the riser is not cut out either: the capture flattened it, so the modelled plywood one is shown
+                            # the stage curtains are not cut out: the captures smeared them, so the modelled velvet ones are shown
                    # nothing is cut from the back wall: the capture's extinguishers there and in the wing are melted, so copies of the outer area's stand in their places (tools/extinguishers.mjs)
                    # each floor speaker in its own box, so the loose pale shards between the two right-hand ones (the scan's broken catch of
                    # the screen standing in front of the stage) are left behind
