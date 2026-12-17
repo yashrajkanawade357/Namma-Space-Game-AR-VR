@@ -40,6 +40,27 @@
   }
 }
 
+/* The Android app's colours ("Ember", asked for with ?skin=ember): warm coral on charcoal, whatever the device's own theme. */
+:root[data-skin="ember"] {
+  --bg: #141110;
+  --surface: #201a18;
+  --sunk: #2c2320;
+  --fg: #f5ece8;
+  --muted: #b3a29b;
+  --line: #3a2e2a;
+  --route: #ff7a59;
+  --route-fg: #ffa58c;
+  /* Text on the accent: dark, since white does not read on coral. */
+  --on-route: #3f1408;
+  --warn: #e2a24d;
+  --warn-soft: #33270f;
+  --glass: rgba(32, 26, 24, 0.88);
+  --scrim: rgba(0, 0, 0, 0.55);
+  --map-wall: #f5ece8;
+  --map-low: #6a5a54;
+  color-scheme: dark;
+}
+
 html,
 body,
 #root {
@@ -123,7 +144,7 @@ body {
   }
   .btn-primary {
     background: var(--route);
-    color: #fff;
+    color: var(--on-route, #fff);
     font-weight: 600;
     font-size: 14px;
     padding: 10px 16px;

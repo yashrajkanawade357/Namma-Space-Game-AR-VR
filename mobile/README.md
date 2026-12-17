@@ -12,6 +12,10 @@ current version and needs an internet connection. The app adds what a browser ta
 - the back button going back within the venue first, then to the home screen;
 - only this venue: the site's switch to its other venues is blocked.
 
+The app wears the "Ember" colours (warm coral on charcoal), set as constants at the top of
+`lib/main.dart`, and asks the site for the same skin (`&skin=ember`, see `src/index.css`), so the
+pages inside it match its home screen.
+
 All of the app is in `lib/main.dart`. The venue, the site's address and the list of modes are
 constants at the top of that file.
 

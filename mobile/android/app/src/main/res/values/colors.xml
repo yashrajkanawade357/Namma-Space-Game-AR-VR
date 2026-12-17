@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The app's background ("Ember" charcoal): shown while the app starts. -->
+    <color name="ember_ink">#141110</color>
+</resources>

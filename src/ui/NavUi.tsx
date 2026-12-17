@@ -263,7 +263,7 @@ export function NavPanel() {
   const step = nav.instruction;
   return (
     <section className="panel pointer-events-auto w-[min(26rem,calc(100vw-24px))] p-0" aria-live="polite" aria-label="Navigation">
-      <div className={`flex items-center gap-3 rounded-t-[inherit] px-4 py-3 text-white ${nav.arrived ? "bg-[#b07a12]" : "bg-[var(--route)]"}`}>
+      <div className={`flex items-center gap-3 rounded-t-[inherit] px-4 py-3 ${nav.arrived ? "bg-[#b07a12] text-white" : "bg-[var(--route)] text-[var(--on-route,#fff)]"}`}>
         <TurnIcon turn={nav.arrived ? "arrive" : step.turn} />
         <div className="min-w-0">
           <div className="display truncate text-[18px] leading-tight">

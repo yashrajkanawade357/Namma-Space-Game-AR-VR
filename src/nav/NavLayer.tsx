@@ -5,6 +5,9 @@ import { useApp } from "../store";
 import { navMeshGeometryData, type Point } from "./navmesh";
 import { getNavWorld, updateNavigation } from "./runtime";
 
+/** The route on the floor: green, or the app's coral when the page wears its "Ember" skin (?skin=ember, src/index.css). */
+const ROUTE_COLOUR = document.documentElement.dataset.skin === "ember" ? "#ff7a59" : "#12a37d";
+
 /** How often the route is recomputed from the visitor's position, seconds. */
 const REROUTE_EVERY = 0.2;
 const ROUTE_WIDTH = 0.42;
@@ -78,7 +81,7 @@ function RouteRibbon({ points }: { points: Point[] }) {
     () =>
       new THREE.ShaderMaterial({
         ...ribbonShader,
-        uniforms: { uTime: { value: 0 }, uLength: { value: 1 }, uColor: { value: new THREE.Color("#12a37d") } },
+        uniforms: { uTime: { value: 0 }, uLength: { value: 1 }, uColor: { value: new THREE.Color(ROUTE_COLOUR) } },
         transparent: true,
         depthWrite: false,
         side: THREE.DoubleSide,
@@ -194,7 +197,7 @@ const lerp = (a: Point, b: Point, t: number): Point => ({ x: a.x + (b.x - a.x) *
 function GoalMarker({ goal, arrived }: { goal: Point; arrived: boolean }) {
   const ring = useRef<THREE.Mesh>(null);
   const beam = useRef<THREE.Mesh>(null);
-  const color = arrived ? "#f2b233" : "#12a37d";
+  const color = arrived ? "#f2b233" : ROUTE_COLOUR;
   useFrame((state) => {
     const t = state.clock.elapsedTime;
     if (ring.current) {

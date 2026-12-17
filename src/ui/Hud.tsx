@@ -179,7 +179,7 @@ export function TagPlacesButton({ venueId }: { venueId: string }) {
   return (
     <button
       type="button"
-      className={`search-trigger pointer-events-auto ${editMode ? "!border-[var(--route)] !bg-[var(--route)] !text-white" : ""}`}
+      className={`search-trigger pointer-events-auto ${editMode ? "!border-[var(--route)] !bg-[var(--route)] !text-[var(--on-route,#fff)]" : ""}`}
       aria-pressed={editMode}
       title={editMode ? "Close place tagging editor" : "Add or edit place labels"}
       onClick={() => toggleEditMode(venueId)}
