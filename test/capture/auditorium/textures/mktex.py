@@ -74,7 +74,7 @@ save("exit.jpg", rectify(d, [(0.4595, 0.2435), (0.5135, 0.2435), (0.5135, 0.2645
 r = pic("163035"); end = arr(rectify(r, [(0.036, 0.345), (0.905, 0.342), (0.906, 0.502), (0.040, 0.505)], (2400, 620)))
 save("riser-end.jpg", tone(end, "#b98f6a", 1.0), [1.2, 0.31])
 
-# --- drawn: perforated ceiling tile, speaker grille, wall socket, extinguisher label -------------------------------------------------------
+# --- drawn: perforated ceiling tile, speaker grille, wall socket -------------------------------------------------------
 S = 1024; t = np.ones((S, S, 3), np.float32) * np.array([0.80, 0.77, 0.70], np.float32) + rng.normal(0, 0.012, (S, S, 1)).astype(np.float32); im = img(t); dr = ImageDraw.Draw(im)
 for i in range(18):
     for j in range(18):
@@ -89,10 +89,11 @@ for cx in (110, 290):
     for (dx, dy, w, h) in ((0, -42, 16, 30), (-36, 22, 26, 14), (36, 22, 26, 14)): dr.rounded_rectangle([cx + dx - w / 2, 118 + dy - h / 2, cx + dx + w / 2, 118 + dy + h / 2], 3, fill=(40, 40, 42))
     dr.rounded_rectangle([cx - 14, 196, cx + 14, 222], 4, outline=(170, 168, 162), width=2)
 save("socket.jpg", s, [0.15, 0.09])
-e = Image.new("RGB", (512, 512), (176, 22, 20)); dr = ImageDraw.Draw(e); dr.rectangle([60, 150, 452, 380], fill=(232, 228, 220)); f = ImageFont.truetype("arialbd.ttf", 54)
-dr.text((96, 170), "FIRE", fill=(170, 20, 18), font=f); f2 = ImageFont.truetype("arial.ttf", 22)
-for k, line in enumerate(("EXTINGUISHER", "ABC POWDER TYPE", "IS 15683  6 KG")): dr.text((96, 240 + k * 34, ), line, fill=(40, 40, 40), font=f2)
-save("extinguisher.jpg", e, [0.44, 0.44])
+v = Image.new("RGB", (512, 128), (226, 224, 218)); dr = ImageDraw.Draw(v); dr.rectangle([14, 14, 497, 113], fill=(52, 52, 54))          # ceiling air grille
+for k in range(7): dr.rectangle([14, 20 + k * 14, 497, 27 + k * 14], fill=(206, 204, 198))
+save("vent.jpg", v.filter(ImageFilter.GaussianBlur(0.7)), [0.8, 0.2])
+w = pic("164303"); a, b = w.size          # the control room, seen through its window in the hall's rear wall: the opening alone
+save("control-room.jpg", w.crop((int(0.118 * a), int(0.151 * b), int(0.927 * a), int(0.70 * b))).resize((2048, 1046), Image.LANCZOS), [1.35, 0.69])
 f = Image.new("RGB", (256, 256), (188, 26, 22)); dr = ImageDraw.Draw(f); dr.rectangle([8, 8, 247, 247], outline=(240, 236, 228), width=6); dr.rounded_rectangle([104, 70, 152, 190], 14, fill=(240, 236, 228)); dr.rectangle([118, 46, 138, 72], fill=(240, 236, 228)); dr.line([138, 56, 178, 84], fill=(240, 236, 228), width=8)
 save("fire-sign.jpg", f, [0.2, 0.2])
 import math

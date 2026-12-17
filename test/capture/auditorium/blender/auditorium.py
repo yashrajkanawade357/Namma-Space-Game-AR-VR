@@ -38,13 +38,15 @@ MATS = {
     "fab_blue": dict(tex="fabric-blue.jpg"), "navy": dict(tex="fabric-navy.jpg"), "velvet": dict(tex="velvet.jpg"),
     "plywood": dict(tex="plywood.jpg"), "perf": dict(tex="ceiling-perf.jpg"), "grille": dict(tex="grille.jpg"),
     "door": dict(tex="door.jpg", fit=True), "riser_end": dict(tex="riser-end.jpg", fit=True), "socket": dict(tex="socket.jpg", fit=True),
-    "ext_label": dict(tex="extinguisher.jpg", fit=True), "fire_sign": dict(tex="fire-sign.jpg", fit=True),
+    "fire_sign": dict(tex="fire-sign.jpg", fit=True),
     "exit": dict(tex="exit.jpg", fit=True, glow=True), "parface": dict(tex="par-face.jpg", fit=True),
     "cream": dict(col="#d8d1c2"), "recess": dict(col="#232325"), "black": dict(col="#1e1e20"), "blackmetal": dict(col="#242426"),
     "steel": dict(col="#8e9094"), "white": dict(col="#e6e4de"), "grey": dict(col="#77797c"), "red": dict(col="#a81712"),
     "bluemat": dict(col="#5b9fd6"), "screen": dict(col="#0b0b0d"), "lens": dict(col="#a9a8a2"), "puck": dict(col="#5d5f63"),
-    "lamp": dict(col="#fff1d6", glow=True), "window": dict(col="#e9eef0", glow=True),
+    "lamp": dict(col="#fff1d6", glow=True), "window": dict(tex="control-room.jpg", fit=True, glow=True), "vent": dict(tex="vent.jpg", fit=True, glow=True),
+    "det_red": dict(col="#c22a22", glow=True), "ceil_white": dict(col="#ecebe6", glow=True), "badge": dict(col="#e2581a", glow=True), "lens_warm": dict(col="#d39a5e", glow=True),
     "seat_blue": dict(tex="fabric-blue.jpg", gain=0.8), "seat_grey": dict(tex="fabric-dark.jpg", gain=1.15), "shell": dict(col="#36373b"), "armwood": dict(col="#b07a40"),
+    
 }
 
 # ---- building surfaces ------------------------------------------------------------------------------------------------------------
@@ -211,12 +213,10 @@ def monitor(x, z, deg=0):
     SQ.poly("steel", [(-0.035, 0.2164, -0.1168), (0.035, 0.2164, -0.1168), (0.035, 0.2452, -0.089), (-0.035, 0.2452, -0.089)], toward=(0, 2, -2)); SQ.pop()   # the maker's badge on the grille
 MONITORS = (-2.6, -1.2, 1.2, 2.8)
 for x in MONITORS: monitor(x, -0.5)
-def extinguisher(g, x, y, z):
-    cyl(g, "ext_label", (x, y, z), 0.072, 0.40, 24, wrap=True, caps="b", capmat="black"); cyl(g, "red", (x, y + 0.40, z), 0.072, 0.05, 24, r2=0.026, caps="")
-    cyl(g, "blackmetal", (x, y + 0.45, z), 0.024, 0.055, 10); box(g, "blackmetal", x - 0.02, x + 0.10, y + 0.505, y + 0.52, z - 0.012, z + 0.012)
-    path(g, "black", [(x - 0.02, y + 0.48, z), (x - 0.075, y + 0.47, z + 0.02), (x - 0.095, y + 0.38, z + 0.03), (x - 0.092, y + 0.12, z + 0.03)], 0.011)
-extinguisher(SQ, 3.2, YS + 0.03, ZB + 0.11); wall_s(SQ, "fire_sign", ZB + 0.004, 3.1, 3.3, 2.0, 2.2)
-extinguisher(SQ, -SW + 0.10, YS + 0.62, -5.2); wall_e(SQ, "fire_sign", -SW + 0.004, -5.3, -5.1, 2.1, 2.3)
+# The fire extinguishers themselves are not modelled here: the venue takes the outer area's, which wears the scan's own picture of the
+# real label, and stands copies of it at the places listed in tools/extinguishers.mjs. Only their wall signs are drawn.
+wall_s(SP, "fire_sign", ZB + 0.004, 3.1, 3.3, 2.0, 2.2)
+wall_e(SP, "fire_sign", -SW + 0.004, -5.3, -5.1, 2.1, 2.3)
 box(SQ, "white", 1.55, 2.15, 0.97, 1.23, ZB, ZB + 0.10, skip="n"); wall_s(SQ, "grey", ZB + 0.101, 1.58, 2.12, 1.0, 1.2)     # the open distribution board
 box(SQ, "white", 2.15, 2.165, 0.97, 1.23, ZB + 0.08, ZB + 0.34); box(SQ, "white", 1.25, 1.55, 1.17, 1.21, ZB, ZB + 0.05, skip="n")
 # small kit left on the stage's front edge
@@ -231,6 +231,8 @@ def line_array(x, deg):
     for k, (y, tilt) in enumerate(((2.58, 6), (2.22, 14))):
         SP.push(T(0, y, 0) @ R("X", tilt)); soft_prism(SP, "black", [(-0.22, 0), (0.2, 0), (0.2, 0.34), (-0.16, 0.34), (-0.22, 0.28)], -0.33, 0.33, (0.05, 0.03), {1: "grille"}, frame=True); SP.pop()
     tube(SP, "blackmetal", (0, 2.92, 0), (0, YH, 0), 0.02); SP.pop()
+    for (y, tilt) in ((2.58, 6), (2.22, 14)):                                                    # the maker's orange badge low on each grille
+        GL.push(T(x, 0, -0.45) @ R("Y", deg) @ T(0, y, 0) @ R("X", tilt)); GL.poly("badge", [(-0.05, 0.035, 0.204), (0.05, 0.035, 0.204), (0.05, 0.065, 0.204), (-0.05, 0.065, 0.204)], toward=(0, 0.05, 3)); GL.pop()
 line_array(-4.45, 28); line_array(4.45, -28)
 
 # ---- lights ---------------------------------------------------------------------------------------------------------------------------
@@ -255,9 +257,22 @@ for (x0, x1, z0, z1), row in zip(RECESS, (((-2.8, spot), (-2.0, par), (-1.2, bli
     tube(LT, "blackmetal", (x0 + 0.15, yp, zc), (x1 - 0.15, yp, zc), 0.024, 10, caps="tb")                       # the pipe bar
     for hx in (x0 + 0.6, 0.0, x1 - 0.6): tube(LT, "blackmetal", (hx, yp, zc), (hx, YR, zc), 0.01)
     for x, kind in row: kind(x, yp - 0.03, zc, 18)
-tube(LT, "blackmetal", (-3.2, 2.78, 2.5), (3.2, 2.78, 2.5), 0.024, 10, caps="tb")                                # the hall's bar of four big spots, aimed at the stage
-for hx in (-3.0, -1.0, 1.0, 3.0): tube(LT, "blackmetal", (hx, 2.78, 2.5), (hx, YH, 2.5), 0.012)
-for x in (-2.4, -0.8, 0.8, 2.4): spot(x, 2.76, 2.5, 32, 1.7)
+def fresnel(x, y, z, tilt):
+    """One of the hall's four big stage lights, as the picture from the stage shows them: a round black can with a warm lens and four
+    barn doors, tilted in a yoke that hangs by a short stem from a dark band across the ceiling."""
+    LT.push(T(x, y, z))
+    for sx in (-0.175, 0.175): box(LT, "blackmetal", sx - 0.008, sx + 0.008, -0.02, 0.24, -0.02, 0.02)                    # the yoke's arms
+    box(LT, "blackmetal", -0.183, 0.183, 0.224, 0.24, -0.02, 0.02); tube(LT, "blackmetal", (0, 0.24, 0), (0, YH - y, 0), 0.016, 8)   # its top, and the stem to the ceiling
+    LT.push(R("X", tilt)); GL.push(T(x, y, z) @ R("X", tilt))
+    cyl(LT, "black", (0, -0.17, 0), 0.15, 0.30, 20, caps=""); cyl(LT, "black", (0, 0.13, 0), 0.15, 0.06, 20, r2=0.10, caps="t")          # the can, drawn in at the back
+    cyl(LT, "blackmetal", (0, -0.19, 0), 0.158, 0.03, 20, caps=""); cyl(GL, "lens_warm", (0, -0.176, 0), 0.142, 0.004, 20, caps="b")   # front ring and the lit lens
+    q = 0.16
+    for (a, b) in (((-q, -0.19, -q), (q, -0.19, -q)), ((q, -0.19, q), (-q, -0.19, q)), ((q, -0.19, -q), (q, -0.19, q)), ((-q, -0.19, q), (-q, -0.19, -q))):   # four barn doors
+        ax, ay, az = a; bx, by, bz = b; ox, oz = (ax + bx) * 0.4, (az + bz) * 0.4
+        for off in (0.0, 0.004): LT.poly("blackmetal", [(ax, ay - off, az), (bx, by - off, bz), (bx + ox, by - 0.15 - off, bz + oz), (ax + ox, ay - 0.15 - off, az + oz)], toward=(0, -1 if off else 1, 0))
+    GL.pop(); LT.pop(); LT.pop()
+ceil(LT, "puck", YH - 0.004, -HW + 0.07, HW - 0.07, 2.25, 2.75)                                                   # the dark band they hang from
+for x in (-2.4, -0.8, 0.8, 2.4): fresnel(x, 2.6, 2.5, 32)
 def downlight(x, y, z, watts=1.0):
     cyl(GL, "lamp", (x, y - 0.006, z), 0.052, 0.004, 16, caps="b"); cyl(LT, "white", (x, y - 0.004, z), 0.075, 0.003, 16, caps="b"); LAMPS.append((x, y - 0.03, z, watts))
 for z, xs in ((-1.6, (-3.0, -1.0, 1.0, 3.0)), (-3.3, (-2.6, 0.0, 2.6)), (-5.47, (-3.0, 0.0, 3.0))):
@@ -296,7 +311,11 @@ for k in range(1, 8):                                                           
 for r in rects_minus(-HW, HW, ZM + 7, ZREAR, [], step=5.15): flr(HA, "carpet", 1.0, *r)
 wall_n(HA, "carpet", ZM + 7, -HW, HW, 0.875, 1.0)
 for r in rects_minus(-HW, HW, ZP, ZREAR, [], step=2.9): ceil(HA, "perf", YH, *r)
-wall_n(HA, "fab_dark", ZREAR, -HW, HW, 0, YH)
+wall_n(HA, "fab_dark", ZREAR, -HW, HW, 0, 1.0)
+REAR_DOORS = ((-4.12, -2.62), (2.62, 4.12))          # the two doorways in the rear corners, from the top step to the ceiling; the lobby's stairs come up to them
+for x0, x1 in ((-HW, -4.12), (-2.62, 2.62), (4.12, HW)): wall_n(HA, "fab_dark", ZREAR, x0, x1, 1.0, YH)
+for x0, x1 in REAR_DOORS:                             # each doorway's depth through the wall: threshold, jambs and head
+    flr(HA, "carpet", 1.0, x0, x1, ZREAR, ZREAR + 0.3); ceil(HA, "fab_dark", YH, x0, x1, ZREAR, ZREAR + 0.3); wall_e(HA, "fab_dark", x0, ZREAR, ZREAR + 0.3, 1.0, YH); wall_w(HA, "fab_dark", x1, ZREAR, ZREAR + 0.3, 1.0, YH)
 DADO_Z = 1.86                                                                                                   # the carpet-clad low wall starts at the side door's frame
 for side in (-1, 1):
     x = side * HW
@@ -313,7 +332,6 @@ for side in (-1, 1):
     (wall_e if side < 0 else wall_w)(HA, "white", xin - side * 0.004, DADO_Z + 0.22, DADO_Z + 0.31, 0.92, 1.06)   # switch plate on it
     for k in range(1, 8):                                                                                      # a small light in the low wall at each aisle step
         (wall_e if side < 0 else wall_w)(GL, "lamp", xin - side * 0.004, ZM + k - 1 + 0.10, ZM + k - 1 + 0.22, 0.125 * k + 0.2, 0.125 * k + 0.25)
-    extinguisher(MP, xin - side * 0.085, 0.25 + 0.5, 3.75)                                                      # and a fire extinguisher hung on it beside the second row
     if side < 0: box(MP, "door", x, x + 0.02, 0, 2.1, 0.82, 1.82, skip="w", mats={"n": "walnut", "s": "walnut", "t": "walnut"})
     else: box(MP, "door", x - 0.02, x, 0, 2.1, 0.82, 1.82, skip="e", mats={"n": "walnut", "s": "walnut", "t": "walnut"})
     (wall_e if side < 0 else wall_w)(GL, "exit", x - side * 0.012, 1.14, 1.46, 2.2, 2.36)
@@ -322,12 +340,13 @@ for side in (-1, 1):
 # Tip-up theatre seats, drawn from the close-up pictures: a padded back in a charcoal plastic shell, the cushion folded up in front of
 # it (its plastic underside is what faces the stage), wooden armrests on black steel standards, and a fabric shield on each row's
 # ends. Blue and dark grey alternate. The plan gives 115 seats on steps 1 m apart; the seating scan shows rows about 8.4 m long,
-# so 15 seats at 0.56 m. How many each row really has is not known: the front row is given 13 and three rows 14 to make 115.
+# and its armrests stand 0.56 m apart.
 PITCH = 0.56
 def seat_row(y, z, count, r):
     x0 = -PITCH * count / 2
+    blue = lambda i: (count - 1 - i + r) % 2 == 1          # charcoal and navy alternate like a chessboard; the front row's house-right end seat is charcoal
     for i in range(count):
-        SE.push(T(x0 + PITCH * (i + 0.5), y, z)); cloth = "seat_blue" if (i + r) % 2 == 0 else "seat_grey"
+        SE.push(T(x0 + PITCH * (i + 0.5), y, z)); cloth = "seat_blue" if blue(i) else "seat_grey"
         back = [(0.02, 0.42), (0.11, 0.40), (0.257, 0.950), (0.253, 0.994), (0.217, 1.019), (0.175, 1.008), (0.157, 0.977), (0.077, 0.70)]                # side view: padded front, rounded top
         soft_prism(SE, "shell", back, -0.245, 0.245, (0.04, 0.02), {4: cloth, 5: cloth, 6: cloth, 7: cloth})
         soft_prism(SE, "shell", [(-0.10, 0.40), (0.01, 0.385), (0.105, 0.815), (0.085, 0.845), (0.02, 0.855), (-0.012, 0.83)], -0.23, 0.23, (0.04, 0.02), {1: cloth, 2: cloth, 3: cloth})   # the cushion, folded up
@@ -340,16 +359,32 @@ def seat_row(y, z, count, r):
         prism(SE, "blackmetal", [(0.0, 0.0), (0.10, 0.0), (0.15, 0.60), (-0.08, 0.60)], -0.016, 0.016); box(SE, "blackmetal", -0.035, 0.035, 0, 0.012, -0.10, 0.20, skip="b")       # standard and foot
         soft_prism(SE, "armwood", [(-0.17, 0.612), (-0.155, 0.602), (0.17, 0.602), (0.17, 0.642), (-0.155, 0.642), (-0.17, 0.632)], -0.036, 0.036, (0.01, 0.007))   # armrest
         if end:
-            cloth = "seat_blue" if ((0 if i == 0 else count - 1) + r) % 2 == 0 else "seat_grey"; sx = -0.03 if i == 0 else 0.03
+            cloth = "seat_blue" if blue(0 if i == 0 else count - 1) else "seat_grey"; sx = -0.03 if i == 0 else 0.03
             prism(SE, cloth, [(-0.15, 0.60), (0.17, 0.60), (0.12, 0.07), (-0.02, 0.07)], sx - 0.012, sx + 0.012)
         SE.pop()
-seat_row(0.0, 1.72, 13, 0)
-for r, count in enumerate((15, 15, 15, 15, 14, 14, 14), start=1): seat_row(0.125 * r, ZM + (r - 1) + 0.52, count, r)
+# Counted on the picture from the stage and on the seating capture's armrests: nine rows, twelve seats in each of the first seven
+# and nine in the last two, whose ends give way to the landings inside the two rear doors. 102 seats.
+seat_row(0.0, 1.72, 12, 0)
+for r, count in enumerate((12, 12, 12, 12, 12, 12, 9, 9), start=1): seat_row(0.125 * r, ZM + (r - 1) + 0.52, count, r)
 # the rear wall, as the pictures from the stage show it: two full-height oak door blocks and the lit window of the control room
-for x in (-1.8, 2.2):
-    wall_n(HA, "door", ZREAR - 0.012, x - 0.9, x, 1.0, YH, uvs=[(1, 0.05), (0, 0.05), (0, 1), (1, 1)]); wall_n(HA, "door", ZREAR - 0.012, x, x + 0.9, 1.0, YH, uvs=[(0, 0.05), (1, 0.05), (1, 1), (0, 1)])
-for x in (-3.02, 3.42): wall_n(GL, "exit", ZREAR - 0.012, x - 0.16, x + 0.16, 2.5, 2.66)
-wall_n(GL, "window", ZREAR - 0.012, -0.75, 0.25, 2.15, 2.7); box(HA, "fab_dark", -0.83, 0.33, 2.07, 2.78, ZREAR - 0.06, ZREAR - 0.011, skip="sn")
+# The door leaves are a group of their own: a venue that joins the hall to the lobby outside leaves them out, and the doorways stand open.
+RD = Group("rear-doors", 256)
+for x0, x1 in REAR_DOORS:
+    x = (x0 + x1) / 2
+    wall_n(RD, "door", ZREAR - 0.012, x0, x, 1.0, YH, uvs=[(1, 0.05), (0, 0.05), (0, 1), (1, 1)]); wall_n(RD, "door", ZREAR - 0.012, x, x1, 1.0, YH, uvs=[(0, 0.05), (1, 0.05), (1, 1), (0, 1)])
+for x in (-4.62, 4.62): wall_n(GL, "exit", ZREAR - 0.012, x - 0.16, x + 0.16, 2.55, 2.71)
+wall_n(GL, "window", ZREAR - 0.012, -0.675, 0.675, 2.08, 2.77);          # the team's own picture through the control room window
+box(HA, "fab_dark", -0.73, 0.73, 2.07, 2.78, ZREAR - 0.06, ZREAR - 0.011, skip="sn")
+
+# small things on the ceilings that the pictures of the stage show: red fire detectors, round white ceiling speakers, air grilles
+def disc(mat, x, y, z, r): cyl(GL, mat, (x, y - 0.014, z), r, 0.014, 18, caps="b")
+for sx in (-1, 1):
+    disc("det_red", sx * 3.9, YC, -2.4, 0.055); disc("ceil_white", sx * 3.9, YC, -3.3, 0.11); ceil(GL, "vent", YC - 0.005, sx * 3.9 - 0.15, sx * 3.9 + 0.15, -4.35, -4.1)
+    disc("ceil_white", sx * 1.6, YC, -3.3, 0.11); disc("det_red", sx * 1.6, YH, 6.0, 0.055)
+disc("det_red", 0, YC, -3.3, 0.055); disc("ceil_white", 0, YH, 3.6, 0.11); disc("ceil_white", 0, YH, 8.4, 0.11)
+# air grilles in the hall ceiling, where the picture from the stage shows them
+for x in (-3.4, 3.4):
+    for z in (4.5, 7.5): ceil(GL, "vent", YH - 0.005, x - 0.4, x + 0.4, z - 0.1, z + 0.1)
 
 # ---- into Blender ---------------------------------------------------------------------------------------------------------------------------
 bpy.ops.wm.read_factory_settings(use_empty=True); scene = bpy.context.scene

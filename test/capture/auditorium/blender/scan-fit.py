@@ -34,12 +34,14 @@ PIECES = [
 # Objects to lift out of each scan, as boxes on the venue's grid: x from, x to, y from, y to, z from, z to. The pivoting side panels
 # were tried and left out: seen edge-on by the scanner, they came out as thin blades and blobs.
 CUTS = {
-    "scan-stage": [("scan-riser", (-2.1, 1.3, 0.5, 1.15, -5.68, -3.85)), ("scan-curtain-left", (-4.5, -3.55, 0.5, 3.05, -1.75, -0.75)), ("scan-curtain-right", (3.55, 4.5, 0.5, 3.05, -1.75, -0.75)),
-                   ("scan-back-wall-fittings", (1.2, 3.7, 0.5, 2.4, -5.69, -5.15)), ("scan-wing-extinguisher", (-4.49, -3.95, 0.9, 2.5, -5.69, -4.6)), # each floor speaker in its own box, so the loose pale shards between the two right-hand ones (the scan's broken catch of
+    "scan-stage": [("scan-riser", (-2.1, 1.3, 0.5, 1.15, -5.68, -3.85)),          # the stage curtains are not cut out: the captures smeared them, so the modelled velvet ones are shown
+                   # nothing is cut from the back wall: the capture's extinguishers there and in the wing are melted, so copies of the outer area's stand in their places (tools/extinguishers.mjs)
+                   # each floor speaker in its own box, so the loose pale shards between the two right-hand ones (the scan's broken catch of
                    # the screen standing in front of the stage) are left behind
                    ("scan-monitor-1", (-3.05, -1.75, 0.5, 1.05, -0.85, -0.02)), ("scan-monitor-2", (-1.4, -0.45, 0.5, 1.05, -0.9, -0.2)),
                    ("scan-monitor-3", (0.8, 1.75, 0.5, 1.05, -0.7, -0.15)), ("scan-monitor-4", (2.5, 3.5, 0.5, 1.05, -1.0, -0.33))],
-    "scan-seats": [("scan-seat-rows", (-3.75, 3.75, 0.0, 2.1, SEAM, 9.45))],      # the rows only: the aisles and their low walls stay the clean modelled ones
+    # no cut-out from the seating capture: every seat in it is smeared, so the rows are copies of one modelled chair
+    # (seat-bake.py and tools/seat-rows.mjs); the capture still gives the hall's carpet its picture
 }
 PARTS, PIECES_DONE = [], []
 bpy.ops.wm.read_factory_settings(use_empty=True); scene = bpy.context.scene
