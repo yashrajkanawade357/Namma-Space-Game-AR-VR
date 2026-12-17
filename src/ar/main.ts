@@ -1,4 +1,4 @@
-import { cue, speak, voiceWanted } from "../nav/voice";
+import { cue, rememberVoice, speak } from "../nav/voice";
 import { along, nearestPlace, railStep, rest, steadyHeading, turnBetween } from "./locate";
 import * as THREE from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
@@ -40,9 +40,11 @@ const params = new URLSearchParams(window.location.search);
  * held up to look through is near eye level. The visitor can trim it (the line up and down buttons); the trim is remembered.
  */
 let eye = THREE.MathUtils.clamp(Number(localStorage.getItem("doorway:ar-eye")) || 1.5, 0.9, 1.9);
-const STEP = 0.62; // metres per counted step
+/** Metres per counted step. It starts at a usual stride and is fitted to the visitor between two known places; remembered. */
+let STEP = THREE.MathUtils.clamp(Number(localStorage.getItem("doorway:ar-step")) || 0.62, 0.4, 0.9);
 const ROUTE = "#35d39a";
-const LONG_SIDE_FOV = Number(params.get("fov")) || 62;
+/** The camera's field of view along its long side, degrees: ?fov=, else the visitor's own trim (Zoom buttons), else a tablet's. */
+let LONG_SIDE_FOV = Number(params.get("fov")) || Number(localStorage.getItem("doorway:ar-fov")) || 62;
 
 const root = document.getElementById("root")!;
 root.innerHTML = `
@@ -53,8 +55,12 @@ root.innerHTML = `
       <div class="ar-top">
         <a class="chip" id="ar-back" href="?venue=${venueIdFromUrl()}">← 3D view</a>
         <div class="panel ar-hud" id="ar-hud" hidden>
-          <strong id="ar-text"></strong>
-          <span id="ar-sub"></span>
+          <svg id="ar-arrow" viewBox="0 0 24 24" width="44" height="44" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20V5M6 11l6-6 6 6" /></svg>
+          <div class="ar-says">
+            <strong id="ar-text"></strong>
+            <span id="ar-sub"></span>
+          </div>
+          <button type="button" class="chip" id="ar-voice" aria-pressed="false">Voice</button>
         </div>
         <span class="chip" id="ar-mode" hidden></span>
       </div>
@@ -92,6 +98,8 @@ root.innerHTML = `
           <div class="ar-row" id="ar-height">
             <button type="button" class="chip" id="ar-lower" title="Bring the line down towards your feet">Line ▼</button>
             <button type="button" class="chip" id="ar-raise" title="Lift the line if it sinks into the floor">Line ▲</button>
+            <button type="button" class="chip" id="ar-wider" title="If the line swings wider than the room as you turn">View −</button>
+            <button type="button" class="chip" id="ar-narrower" title="If the line swings less than the room as you turn">View +</button>
           </div>
           <label class="chip ar-here">I am at<select id="ar-here"></select></label>
           <button type="button" class="chip" id="ar-end">New route</button>
@@ -146,6 +154,21 @@ const remember = (what: string, value: unknown) => {
     /* private browsing: nothing is kept */
   }
 };
+/**
+ * The venue's north for the way the device is held now: learnt on this device by a line-up or a scanned code, else as
+ * written into venue.json (collider.north, by quarter turn of the screen) from a device that learnt it, else ?north=.
+ */
+function northFor(turn: number): { sum: number; turned: number } | null {
+  const own = recall<{ sum: number; turned: number }>("north");
+  if (own && own.turned === turn) return own;
+  const given = Number(params.get("north") ?? venue.collider.north?.[String(turn)]);
+  return Number.isFinite(given) && (params.has("north") || venue.collider.north?.[String(turn)] !== undefined) ? { sum: given, turned: turn } : null;
+}
+const northLearnt = () => {
+  const n = recall<{ sum: number; turned: number }>("north");
+  return n ? ` · north ${Math.round(n.sum)} at ${n.turned}` : "";
+};
+
 /** Walkable floor near a point: on the visitor's own level first, then on any other (a step up or down). */
 function floorNear(x: number, z: number, reach: number, at = level): Point | null {
   for (const y of [at, 0, 0.125, 0.25, 0.375, 0.5, 0.625, 0.75, 0.875, 1.0]) {
@@ -197,6 +220,19 @@ const ribbon = new THREE.Mesh(
 ribbon.frustumCulled = false;
 ribbon.renderOrder = 2;
 world.add(ribbon);
+/**
+ * Over a camera the route must not show through walls, or it looks pasted on. The venue's model is drawn unseen (depth only)
+ * and hides what lies behind it; so that a turn round a corner is still foreseen, and a model a little out of place cannot
+ * swallow the route, the hidden stretch is drawn again as a faint trace.
+ */
+const ribbonTrace = new THREE.Mesh(
+  ribbon.geometry,
+  new THREE.MeshBasicMaterial({ map: ribbonMap, transparent: true, opacity: 0.2, depthWrite: false, depthFunc: THREE.GreaterDepth, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -4 }),
+);
+ribbonTrace.renderOrder = 2;
+ribbonTrace.frustumCulled = false;
+world.add(ribbonTrace);
+const unseen = new THREE.MeshBasicMaterial({ colorWrite: false, side: THREE.DoubleSide });
 
 /** A flat strip along the route's corners, half a metre wide, with the chevrons running towards the goal. It starts under the visitor. */
 function layRibbon(points: Point[]) {
@@ -219,6 +255,7 @@ function layRibbon(points: Point[]) {
   ribbon.geometry = new THREE.BufferGeometry();
   ribbon.geometry.setAttribute("position", new THREE.Float32BufferAttribute(P, 3));
   ribbon.geometry.setAttribute("uv", new THREE.Float32BufferAttribute(UV, 2));
+  ribbonTrace.geometry = ribbon.geometry;
 }
 
 /** A name tag that keeps its size on screen however near or far it is (`height` is a fraction of the view's height, roughly). */
@@ -270,7 +307,9 @@ async function load() {
   venue = await loadVenue(venueIdFromUrl());
   if (venue.collider.url === "demo") throw new Error("The AR guide needs a scanned venue. Open ?venue=<a scan>&ar=1.");
   // the light walking-only copy when the venue has one: the guide draws the route, not the model
-  const gltf = await new GLTFLoader().loadAsync(venue.collider.arUrl ?? venue.collider.url, (e) => {
+  // (a desk has no camera: there the guide is a preview inside the scan itself, so it takes the whole model, pictures and all)
+  const handheld = navigator.maxTouchPoints > 0 && !params.has("preview");
+  const gltf = await new GLTFLoader().loadAsync((handheld && venue.collider.arUrl) || venue.collider.url, (e) => {
     if (e.total) $("ar-note").textContent = `Reading the venue: ${Math.round((e.loaded / e.total) * 100)}%`;
   });
   const source = gltf.scene;
@@ -444,6 +483,20 @@ function stepForward(distance: number) {
 }
 
 /** Puts the visitor at a point of the venue's floor, whatever the tracking is. */
+/** A place the visitor is known to be at (a code seen, "I am at"): what the steps counted since the last one say about their stride. */
+let anchor: { x: number; y: number; z: number; steps: number } | null = null;
+function knownAt(p: Point) {
+  if (anchor && mode === "sensors") {
+    const walked = steps - anchor.steps;
+    const way = walked >= 8 ? findRoute(nav, anchor, p) : null;
+    if (way?.complete && way.length > 4) {
+      STEP = THREE.MathUtils.clamp(STEP + (THREE.MathUtils.clamp(way.length / walked, 0.4, 0.9) - STEP) * 0.6, 0.4, 0.9);
+      localStorage.setItem("doorway:ar-step", STEP.toFixed(3));
+    }
+  }
+  anchor = { x: p.x, y: p.y, z: p.z, steps };
+}
+
 function standAt(p: { x: number; z: number; y?: number }) {
   if (p.y !== undefined) level = p.y;
   onLine = false;
@@ -512,6 +565,7 @@ async function start() {
   const pick = (id: string) => pois.find((p) => p.id === $<HTMLSelectElement>(id).value)!;
   [from, to, face] = [pick("ar-from"), pick("ar-to"), pick("ar-face")];
   if (from.id === to.id) return void ($("ar-note").textContent = "Choose a destination other than where you are.");
+  if (voiceOn) speak(`Starting the guide to ${to.name}.`); // said inside the tap: an iPhone or iPad lets a page speak only once it has
   if (face.id === from.id) return void ($("ar-note").textContent = "Choose a place to face other than where you are.");
   goal = floorOf(to);
   const here = floorOf(from);
@@ -528,7 +582,19 @@ async function start() {
     mode = sensorsSeen && (await startCamera()) ? "sensors" : "preview";
   } else mode = "preview";
 
-  if (model) model.visible = mode === "preview";
+  if (model) {
+    model.visible = true;
+    if (mode !== "preview") {
+      // over the camera the model is not shown: it only hides the route where a wall stands in front of it
+      model.traverse((o) => {
+        const m = o as THREE.Mesh;
+        if (m.isMesh) {
+          m.material = unseen;
+          m.renderOrder = -1;
+        }
+      });
+    }
+  }
   video.hidden = mode !== "sensors";
   scene.background = mode === "preview" ? new THREE.Color("#ebe7e0") : null;
   $("ar-mode").textContent = mode === "xr" ? "Tracking: device AR" : mode === "sensors" ? "Tracking: motion sensors" : "Preview: no camera";
@@ -550,9 +616,9 @@ async function start() {
     // The compass says which way the device faces, once one line-up by hand has told this venue's north (kept on this device,
     // for this way of holding it). Then nothing is asked: the guide starts at once. "Line up" is there if it looks wrong.
     await new Promise((r) => setTimeout(r, 400));
-    const north = recall<{ sum: number; turned: number }>("north");
+    const north = northFor(turned);
     const h = steadyHeading(compass, performance.now());
-    if (north && h !== null && north.turned === turned) {
+    if (north && h !== null) {
       const b = THREE.MathUtils.degToRad(north.sum - h);
       faceAlong(Math.sin(b), Math.cos(b));
       $("ar-mode").textContent = "Tracking: motion sensors, facing from the compass";
@@ -585,6 +651,7 @@ function aligned(auto = false) {
   $("ar-height").hidden = mode === "xr"; // real AR finds the floor itself
   feet.visible = true;
   markGoal();
+  anchor = { x: pos.x, y: level, z: pos.y, steps };
   guiding = true;
 }
 
@@ -637,6 +704,8 @@ let route: Point[] = [];
 let lastRoute = 0;
 let arrived = false;
 let saidKey = "";
+/** In the AR guide the voice is on unless the visitor has turned it off: their eyes are on where they walk. */
+let voiceOn = localStorage.getItem("doorway.voice") !== "off";
 let lastKept = 0;
 /** True while the visitor is walking the drawn line: the route is then what is left of that line, not a fresh search. */
 let onLine = false;
@@ -663,14 +732,19 @@ function guide(now: number) {
   const next = nextInstruction(route, left);
   arrived = next.turn === "arrive";
   $("ar-text").textContent = arrived ? `You have arrived: ${to.name}` : next.text;
-  if (voiceWanted()) {
-    // spoken as in the 3D view: each turn when it comes up, when it is a few steps away and when it is time to make it
+  const TURN: Record<string, number> = { straight: 0, "slight-left": -40, left: -90, "sharp-left": -135, "slight-right": 40, right: 90, "sharp-right": 135, arrive: 180 };
+  $("ar-arrow").style.transform = `rotate(${TURN[next.turn] ?? 0}deg)`;
+  {
+    // spoken as in the 3D view, and felt: each turn when it comes up, when it is a few steps away and when it is time to make it
     const c = arrived ? { key: "arrive", text: `You have arrived at ${to.name}` } : cue(next);
-    if (c.key !== saidKey) speak((saidKey ? "" : `Route to ${to.name}. `) + c.text + ".");
+    if (c.key !== saidKey) {
+      if (voiceOn) speak((saidKey ? "" : `Route to ${to.name}. `) + c.text + ".");
+      if (saidKey) navigator.vibrate?.(c.key.endsWith("now") || c.key === "arrive" ? [120, 80, 120] : 60); // not on an iPhone or iPad, which have no such call
+    }
     saidKey = c.key;
   }
   $("ar-sub").textContent = arrived ? "" : `${to.name} · ${left < 10 ? left.toFixed(1) : Math.round(left)} m · ${etaLabel(left)}`;
-  if (mode === "sensors") $("ar-mode").textContent = motionSeen ? `Motion sensors · ${steps} steps counted` : "No step sensor: tap Step as you walk";
+  if (mode === "sensors") $("ar-mode").textContent = (motionSeen ? `Motion sensors · ${steps} steps of ${STEP.toFixed(2)} m` : "No step sensor: tap Step as you walk") + northLearnt();
   for (const s of names.children) {
     const d = (s.userData.at as THREE.Vector2).distanceTo(pos);
     s.visible = d > 1.2 && d < 9; // not the place you are standing at, nor ones too far to matter
@@ -784,6 +858,7 @@ function seenCode(text: string, now: number) {
   if (!p || (p.id === lastSeen && now - lastSeenAt < 8000)) return;
   [lastSeen, lastSeenAt] = [p.id, now];
   const f = floorOf(p);
+  knownAt(f);
   standAt({ x: f.x, z: f.z, y: f.y });
   if (Math.hypot(p.position[0] - f.x, p.position[2] - f.z) > 0.35) faceAlong(p.position[0] - f.x, p.position[2] - f.z);
   lastRoute = 0;
@@ -828,10 +903,28 @@ const trimEye = (by: number) => {
   eye = THREE.MathUtils.clamp(eye + by, 0.9, 1.9);
   localStorage.setItem("doorway:ar-eye", eye.toFixed(2));
 };
+const trimView = (by: number) => {
+  LONG_SIDE_FOV = THREE.MathUtils.clamp(LONG_SIDE_FOV + by, 45, 80);
+  localStorage.setItem("doorway:ar-fov", String(LONG_SIDE_FOV));
+  fitCamera();
+};
+$("ar-wider").addEventListener("click", () => trimView(-2));
+$("ar-narrower").addEventListener("click", () => trimView(2));
 $("ar-lower").addEventListener("click", () => trimEye(0.08));
 $("ar-raise").addEventListener("click", () => trimEye(-0.08));
 $("ar-end").addEventListener("click", nextRoute);
 $("ar-go").addEventListener("click", () => go());
+const showVoice = () => {
+  $("ar-voice").textContent = voiceOn ? "Voice on" : "Voice off";
+  $("ar-voice").setAttribute("aria-pressed", String(voiceOn));
+};
+showVoice();
+$("ar-voice").addEventListener("click", () => {
+  voiceOn = !voiceOn;
+  rememberVoice(voiceOn);
+  speak(voiceOn ? "Voice on." : "Voice off.");
+  showVoice();
+});
 
 /** The place whose name on the screen is nearest a tap, if one is close enough to have been meant. */
 function placeAt(clientX: number, clientY: number): string | null {
@@ -858,6 +951,7 @@ $<HTMLSelectElement>("ar-here").addEventListener("change", (e) => {
   const p = pois.find((x) => x.id === (e.target as HTMLSelectElement).value);
   if (p) {
     const f = floorOf(p);
+    knownAt(f);
     standAt({ x: f.x, z: f.z, y: f.y });
   }
   (e.target as HTMLSelectElement).value = "";

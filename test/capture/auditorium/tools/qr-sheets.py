@@ -1,11 +1,13 @@
 # Printable QR codes for a venue's tagged places: one to stick at each place, at about chest height, on the wall there.
-#   python -I qr-sheets.py <repo> <venue id> <site, e.g. https://example.org> <out.pdf>
+#   python -I qr-sheets.py <repo> <venue id> <site, e.g. https://example.org> <out.pdf> [id,id,...]
+# With a list of ids, only those: a dozen codes at the doors, stairs and junctions keep a guide that counts steps on course.
 # Scanning one with a tablet's camera opens the AR guide already standing at that place and facing it (the visitor is in
 # front of the code, looking at it), so nothing is filled in or lined up: they choose where to go and press Start.
 import sys, json, os, qrcode
 from PIL import Image, ImageDraw, ImageFont
-repo, venue, site, out = sys.argv[1:5]
+repo, venue, site, out = sys.argv[1:5]; only = sys.argv[5].split(",") if len(sys.argv) > 5 else None          # [ids]: just those places, in that order
 d = json.load(open(os.path.join(repo, "public/venues", venue, "pois.json"), encoding="utf-8")); places = d["pois"] if isinstance(d, dict) else d
+if only: places = [next(p for p in places if p["id"] == i) for i in only]
 name = json.load(open(os.path.join(repo, "public/venues", venue, "venue.json"), encoding="utf-8"))["name"]
 B = lambda n: ImageFont.truetype("arialbd.ttf", n); F = lambda n: ImageFont.truetype("arial.ttf", n)
 W, H, COLS, ROWS = 2480, 3508, 2, 3          # A4 at 300 dpi

@@ -168,3 +168,10 @@
 #ar-where summary { cursor: pointer; font-size: 13px; color: var(--muted, #5d6662); list-style: none; text-decoration: underline dotted; }
 #ar-where summary::-webkit-details-marker { display: none; }
 #ar-where[open] summary { margin-bottom: 8px; }
+
+/* The next turn, large: an arrow beside the words, and the voice switch. */
+.ar-hud { flex-direction: row !important; align-items: center; gap: 12px !important; }
+.ar-hud .ar-says { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1; }
+.ar-hud strong { font-size: 22px; }
+#ar-arrow { flex: none; color: var(--route-fg, #12805c); transition: transform 0.25s ease; }
+#ar-voice { flex: none; }

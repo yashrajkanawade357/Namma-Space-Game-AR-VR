@@ -67,6 +67,12 @@ export interface VenueConfig {
     /** A light copy holding only the shapes a visitor walks on and around (pipeline/nav-only.mjs), loaded by the AR guide instead of `url`. */
     arUrl?: string;
     /**
+     * For the AR guide's compass: the sum of a compass heading and the venue bearing faced at that moment, in degrees, by quarter
+     * turn of the screen ("0", "90", "-90", "180"). One device learns it by a line-up and shows it; written here, no device
+     * needs to line up by hand.
+     */
+    north?: Record<string, number>;
+    /**
      * "baked" (default for scans) shows the texture as captured, since the real lighting is
      * already in it; "lit" shades the mesh with scene lights.
      */
