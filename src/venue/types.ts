@@ -32,6 +32,7 @@ export interface CleanupZone {
  * Units are metres, +Y is up, the floor sits at y = 0.
  */
 export interface VenueConfig {
+  local?: { up: string; scale: number };
   id: string;
   name: string;
   /** Short line shown under the name, e.g. "Ground floor, 2BHK". */

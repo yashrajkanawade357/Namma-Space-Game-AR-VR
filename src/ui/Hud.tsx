@@ -37,8 +37,9 @@ export function TopBar({ venue, isDemo }: { venue: VenueConfig; isDemo: boolean 
       <VenueSwitcher venue={venue} />
       {isDemo && <span className="chip chip-warn hidden sm:inline-flex">Demo layout, not a scan</span>}
       <div className="ml-auto flex items-center gap-1">
+        <a className="chip" href="?import" title="Import a local GLB">Import GLB</a>
         {/* The AR guide is its own page on the same venue (src/ar): the route drawn over the device's camera. It needs a scan. */}
-        {!isDemo && (
+        {!isDemo && !venue.local && (
           <a href={`?venue=${venue.id}&ar=1`} className="chip mr-1 !border-[var(--route)] !font-semibold !text-[var(--route-fg)]" title="AR guide: the route over your camera" aria-label="Open the AR guide">
             AR
           </a>
@@ -262,7 +263,7 @@ export function HelpOverlay({ canvas, venue }: { canvas: HTMLCanvasElement | nul
       <div className="panel w-full max-w-sm p-5">
         <p className="eyebrow">Free roam</p>
         <h2 className="display mt-1 text-[22px] leading-tight">Walk through {venue.name}</h2>
-        <p className="mt-2 text-[13px] text-[var(--muted)]">You'll start at the entrance. Walls and furniture block you, just like the real space.</p>
+        <p className="mt-2 text-[13px] text-[var(--muted)]">{venue.local ? "Search for Waypoint to follow a test route. Use Tag places to add your own destinations." : "You'll start at the entrance. Walls and furniture block you, just like the real space."}</p>
         <dl className="mt-4 grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-[13px]">
           {rows.map(([k, v]) => (
             <div key={k} className="contents">
@@ -396,7 +397,8 @@ export function ErrorScreen() {
       <div className="panel max-w-md p-5">
         <h2 className="display text-[18px]">This venue didn't load</h2>
         <p className="mt-2 text-[13px] text-[var(--muted)]">{error}</p>
-        <a className="btn-primary mt-4 inline-block" href="?venue=demo">
+        <a className="btn-primary mt-4 mr-2 inline-block" href="?import">Import another GLB</a>
+        <a className="btn-secondary mt-4 inline-block" href="?venue=demo">
           Open the demo instead
         </a>
       </div>

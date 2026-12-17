@@ -175,3 +175,32 @@
 .ar-hud strong { font-size: 22px; }
 #ar-arrow { flex: none; color: var(--route-fg, #12805c); transition: transform 0.25s ease; }
 #ar-voice { flex: none; }
+#ar-ui > #ar-places {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  isolation: isolate;
+}
+.ar-place {
+  position: absolute;
+  top: 0;
+  left: 0;
+  pointer-events: auto;
+  touch-action: manipulation;
+  cursor: pointer;
+  white-space: nowrap;
+  padding: 8px 12px;
+  min-height: 44px;
+  line-height: 1.2;
+  font-size: 14px;
+  font-weight: 600;
+  color: white;
+  background: rgba(17, 26, 23, .88);
+  border: 1px solid #ffffff70;
+  border-radius: 22px;
+  box-shadow: 0 2px 8px #0003;
+}
+.ar-place span { margin-left: 7px; color: #b5f3dc; font-size: 12px; }
+.ar-place[aria-pressed="true"] { background: #096046; border-color: #8ff2cb; }
+.ar-place:focus-visible, .ar-place:active { outline: 3px solid white; }

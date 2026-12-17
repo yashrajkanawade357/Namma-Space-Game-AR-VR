@@ -1,3 +1,4 @@
+import { ImportRoom } from "./ui/ImportRoom";
 import { VoiceGuide } from "./ui/VoiceGuide";
 import { Suspense, useCallback, useEffect, useState } from "react";
 import { Canvas } from "@react-three/fiber";
@@ -13,6 +14,8 @@ import { NavPanel, NavShortcuts, PoiCard, SearchButton, SearchPalette } from "./
 import { PoiEditorPanel } from "./ui/PoiEditorPanel";
 import { useDeepLink } from "./nav/useDeepLink";
 
+const importing = new URLSearchParams(location.search).has("import");
+
 export default function App() {
   const [venue, setVenue] = useState<VenueConfig | null>(null);
   const [slice, setSlice] = useState<FloorSlice | null>(null);
@@ -23,6 +26,7 @@ export default function App() {
   useDeepLink();
 
   useEffect(() => {
+    if (importing) return;
     loadVenue(venueIdFromUrl())
       .then((v) => {
         setVenue(v);
@@ -32,6 +36,7 @@ export default function App() {
   }, []);
 
   const onSlice = useCallback((s: FloorSlice) => setSlice(s), []);
+  if (importing && !venue) return <ImportRoom onOpen={v => { setVenue(v); document.title = v.name + " · Doorway"; }} />;
   const isDemo = venue?.collider.url === "demo";
 
   return (

@@ -1,5 +1,5 @@
 import { cue, rememberVoice, speak } from "../nav/voice";
-import { along, nearestPlace, railStep, rest, steadyHeading, turnBetween } from "./locate";
+import { along, nearestPlace, railStep, rest, steadyHeading } from "./locate";
 import * as THREE from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { loadVenue, venueIdFromUrl } from "../venue/loadVenue";
@@ -52,6 +52,7 @@ root.innerHTML = `
     <video id="ar-cam" playsinline muted></video>
     <canvas id="ar-view"></canvas>
     <div id="ar-ui">
+      <div id="ar-places" aria-label="Nearby places"></div>
       <div class="ar-top">
         <a class="chip" id="ar-back" href="?venue=${venueIdFromUrl()}">← 3D view</a>
         <div class="panel ar-hud" id="ar-hud" hidden>
@@ -75,7 +76,7 @@ root.innerHTML = `
             <label>I am standing at<select id="ar-from"></select></label>
             <label id="ar-face-row">and facing<select id="ar-face"></select></label>
           </details>
-          <label>Take me to<select id="ar-to"></select></label>
+          <label>Destination (optional)<select id="ar-to"></select></label>
           <button type="button" class="btn-primary" id="ar-start">Start</button>
         </div>
         <div id="ar-align" hidden>
@@ -84,6 +85,7 @@ root.innerHTML = `
         <div id="ar-next" hidden>
           <label>Take me to<select id="ar-next-to"></select></label>
           <button type="button" class="btn-primary" id="ar-go">Go</button>
+          <button type="button" class="chip" id="ar-cancel">Back to AR</button>
           <button type="button" class="chip" id="ar-restart">Line up again</button>
         </div>
       </div>
@@ -131,6 +133,7 @@ let mode: Mode = "preview";
 let guiding = false;
 let from: Poi, to: Poi, face: Poi;
 let goal: Point;
+let navigating = false;
 
 /** Where the visitor is on the venue's floor, and the turn that brings the device's own heading into the venue's. */
 const pos = new THREE.Vector2();
@@ -258,30 +261,6 @@ function layRibbon(points: Point[]) {
   ribbonTrace.geometry = ribbon.geometry;
 }
 
-/** A name tag that keeps its size on screen however near or far it is (`height` is a fraction of the view's height, roughly). */
-function label(text: string, colour: string, height: number): THREE.Sprite {
-  const c = document.createElement("canvas");
-  const g = c.getContext("2d")!;
-  const font = "600 44px 'IBM Plex Sans', system-ui, sans-serif";
-  g.font = font;
-  c.width = Math.ceil(g.measureText(text).width) + 56;
-  c.height = 76;
-  g.font = font;
-  g.fillStyle = colour;
-  g.beginPath();
-  g.roundRect(0, 0, c.width, c.height, 38);
-  g.fill();
-  g.fillStyle = "#ffffff";
-  g.textBaseline = "middle";
-  g.fillText(text, 28, 40);
-  const t = new THREE.CanvasTexture(c);
-  t.colorSpace = THREE.SRGBColorSpace;
-  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, depthTest: false, transparent: true, sizeAttenuation: false }));
-  s.scale.set((height * c.width) / c.height, height, 1);
-  s.renderOrder = 4;
-  return s;
-}
-
 const pin = new THREE.Group();
 const pinCone = new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.42, 20), new THREE.MeshBasicMaterial({ color: ROUTE, depthTest: false, transparent: true }));
 pinCone.rotation.x = Math.PI;
@@ -298,8 +277,49 @@ feet.visible = false;
 world.add(feet);
 pin.visible = false;
 world.add(pin);
-const names = new THREE.Group();
-world.add(names);
+// Keep each label at its surveyed location. Only the route uses the floor beside it.
+const places = $("ar-places");
+const tags: { poi: Poi; anchor: THREE.Vector3; button: HTMLButtonElement; range: HTMLElement }[] = [];
+function createTags() {
+  for (const poi of pois) {
+    const [x,y,z] = poi.position;
+    const anchor = new THREE.Vector3(x, Math.max(y, (poi.floor ?? 0) + 1.2) + 0.25, z);
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "ar-place";
+    button.dataset.poi = poi.id;
+    button.hidden = true;
+    button.textContent = poi.name;
+    button.setAttribute("aria-label", "Navigate to " + poi.name);
+    const range = document.createElement("span");
+    button.append(range);
+    button.addEventListener("click", () => navigate(poi));
+    places.append(button);
+    tags.push({ poi, anchor, button, range });
+  }
+}
+
+const projected = new THREE.Vector3();
+function projectTags() {
+  // Render first so both the venue and XR eye matrices belong to this frame.
+  const view = mode === "xr" ? renderer.xr.getCamera().cameras[0] : camera;
+  const w = places.clientWidth, h = places.clientHeight;
+  if (!view || !w || !h) return;
+  for (const { poi, anchor, button, range } of tags) {
+    const active = navigating && poi === to;
+    const distance = Math.hypot(anchor.x - pos.x, anchor.z - pos.y);
+    projected.copy(anchor).applyMatrix4(world.matrixWorld).project(view);
+    const { x, y, z } = projected;
+    const visible = $("ar-card").hidden && distance > 0.35 && (active || distance < 12)
+      && z >= -1 && z <= 1 && Math.abs(x) < 1 && Math.abs(y) < 1;
+    if (button.hidden === visible) button.hidden = !visible;
+    if (!visible) continue;
+    const text = distance.toFixed(1) + " m";
+    if (range.textContent !== text) range.textContent = text;
+    button.style.transform = "translate3d(" + (x+1)*w/2 + "px," + (1-y)*h/2 + "px,0) translate(-50%,-50%)";
+    button.style.zIndex = active ? "200" : String(130 - Math.round(distance*10));
+  }
+}
 
 // ---------------------------------------------------------------------------------------------- loading
 
@@ -357,9 +377,9 @@ function fillForm() {
   const left = recall<{ x: number; z: number; t: number }>("last");
   const lastPlace = left && Date.now() - left.t < 30 * 60 * 1000 ? nearestPlace(pois, left) : null;
   const fromId = has(params.get("from")) ?? lastPlace?.id ?? has("lifts") ?? pois[0].id;
-  const toId = has(params.get("to")) ?? pois.find((p) => p.id !== fromId)!.id;
+  const toId = has(params.get("to")) ?? "";
   $<HTMLSelectElement>("ar-from").innerHTML = options(fromId);
-  $<HTMLSelectElement>("ar-to").innerHTML = options(toId);
+  $<HTMLSelectElement>("ar-to").innerHTML = '<option value="">Tap a place in AR</option>' + options(toId);
   const setFace = () => {
     const start = pois.find((p) => p.id === $<HTMLSelectElement>("ar-from").value)!;
     $<HTMLSelectElement>("ar-face").innerHTML = options(has(params.get("face")) ?? landmarkFor(start).id);
@@ -380,7 +400,7 @@ function fillForm() {
   $<HTMLSelectElement>("ar-here").innerHTML = `<option value="">…</option>` + options("");
   $<HTMLSelectElement>("ar-next-to").innerHTML = options(toId);
   $("ar-title").textContent = venue.name;
-  $("ar-note").textContent = "Choose where to go. Once the guide is running you can also tap any place name on the screen.";
+  $("ar-note").textContent = lastPlace && !params.get("from") ? `You were last near ${lastPlace.name}, so that is filled in. Face the named place, then tap a label in AR.` : "Stand at a tagged place and face another one. You can tap a destination after lining up.";
   $("ar-form").hidden = false;
 }
 
@@ -468,18 +488,17 @@ function stepForward(distance: number) {
     camera.quaternion.copy(deviceQ);
   }
   const f = forward();
-  // Following the guide, the visitor walks the line it draws: the step is taken along that line, and the device's heading,
-  // which drifts, is eased towards it. Facing away from the line (?free=1 always), the heading is believed.
-  const rail = guiding && !arrived && !params.has("free") ? railStep({ x: f.x, z: f.y }, route, distance) : null;
-  // On the line the visitor is where the line is, and what is left of it stays the route: it is not worked out afresh from
-  // a point that, between two floors a hand apart (a landing and the hall beyond its door), could land on the wrong one.
+  // Only the explicit desktop rehearsal follows the route. Real steps never
+  // rotate the venue or steer the visitor towards the selected destination.
+  const rail = mode === "preview" && params.has("follow") && !arrived
+    ? railStep({ x: f.x, z: f.y }, route, distance) : null;
   const next = rail ? rail.point : floorNear(pos.x + f.x * distance, pos.y + f.y * distance, 0.7);
   if (!next) return;
   pos.set(next.x, next.z);
   level = next.y;
   onLine = !!rail;
   if (rail) route = rest(route, distance);
-  if (rail && mode === "sensors") yawOffset += THREE.MathUtils.clamp(turnBetween(bearing(f.x, f.y), bearing(rail.dir.x, rail.dir.z)), -0.6, 0.6) * 0.08;
+
 }
 
 /** Puts the visitor at a point of the venue's floor, whatever the tracking is. */
@@ -500,11 +519,13 @@ function knownAt(p: Point) {
 function standAt(p: { x: number; z: number; y?: number }) {
   if (p.y !== undefined) level = p.y;
   onLine = false;
+  lastRoute = -Infinity;
+  route = [];
   if (mode === "xr") {
     // Slide venue space so that the place the device is now becomes that point.
     const c = renderer.xr.getCamera().getWorldPosition(new THREE.Vector3());
     const r = tmpV.set(p.x, 0, p.z).applyAxisAngle(Y, world.rotation.y);
-    world.position.set(c.x - r.x, 0, c.z - r.z);
+    world.position.set(c.x - r.x, world.position.y, c.z - r.z);
   }
   pos.set(p.x, p.z);
 }
@@ -545,7 +566,7 @@ async function startXr(): Promise<boolean> {
   const xr = (navigator as Navigator & { xr?: XRSystem }).xr;
   if (!xr || params.has("preview") || !(await xr.isSessionSupported("immersive-ar").catch(() => false))) return false;
   try {
-    const session = await xr.requestSession("immersive-ar", { requiredFeatures: ["local-floor"], optionalFeatures: ["dom-overlay"], domOverlay: { root: $("ar-ui") } });
+    const session = await xr.requestSession("immersive-ar", { requiredFeatures: ["local-floor", "dom-overlay"], domOverlay: { root: $("ar-ui") } });
     renderer.xr.enabled = true;
     renderer.xr.setReferenceSpaceType("local-floor");
     await renderer.xr.setSession(session);
@@ -562,12 +583,16 @@ async function start() {
   // iOS hands out the motion sensors only from inside a tap, so this comes before anything that waits.
   const ask = (ev: unknown) => (typeof (ev as { requestPermission?: () => Promise<string> })?.requestPermission === "function" ? (ev as { requestPermission: () => Promise<string> }).requestPermission().catch(() => "denied") : Promise.resolve("granted"));
   const asked = params.has("preview") ? null : Promise.all([ask(window.DeviceOrientationEvent), ask(window.DeviceMotionEvent)]);
-  const pick = (id: string) => pois.find((p) => p.id === $<HTMLSelectElement>(id).value)!;
-  [from, to, face] = [pick("ar-from"), pick("ar-to"), pick("ar-face")];
-  if (from.id === to.id) return void ($("ar-note").textContent = "Choose a destination other than where you are.");
-  if (voiceOn) speak(`Starting the guide to ${to.name}.`); // said inside the tap: an iPhone or iPad lets a page speak only once it has
+  const pick = (id: string) => pois.find((p) => p.id === $<HTMLSelectElement>(id).value);
+  from = pick("ar-from")!;
+  face = pick("ar-face")!;
+  const initial = pick("ar-to");
+  navigating = !!initial;
+  if (initial) to = initial;
+  if (navigating && from.id === to.id) return void ($("ar-note").textContent = "Choose a destination other than where you are.");
+  if (voiceOn) speak(navigating ? "Starting the guide to " + to.name : "Tap a place to navigate.");
   if (face.id === from.id) return void ($("ar-note").textContent = "Choose a place to face other than where you are.");
-  goal = floorOf(to);
+  if (navigating) goal = floorOf(to);
   const here = floorOf(from);
   pos.set(here.x, here.z);
   level = here.y;
@@ -612,7 +637,7 @@ async function start() {
     if (h !== null) remember("north", { sum: (h + THREE.MathUtils.radToDeg(bearing(f.x, f.y)) + 720) % 360, turned });
     return void aligned(true);
   }
-  if (mode === "sensors" && !params.has("manual")) {
+  if (mode === "sensors" && params.has("compass") && !params.has("manual")) {
     // The compass says which way the device faces, once one line-up by hand has told this venue's north (kept on this device,
     // for this way of holding it). Then nothing is asked: the guide starts at once. "Line up" is there if it looks wrong.
     await new Promise((r) => setTimeout(r, 400));
@@ -636,12 +661,13 @@ async function start() {
 
 function aligned(auto = false) {
   const here = floorOf(from);
+  if (mode === "xr") world.position.y = -here.y;
   if (!auto && mode !== "preview") faceAlong(face.position[0] - here.x, face.position[2] - here.z);
   if (!auto && mode === "sensors") {
     // lined up by hand: the compass reading now, against the direction now known, is this venue's north
     const h = steadyHeading(compass, performance.now());
-    const f = forward();
-    if (h !== null) remember("north", { sum: (h + THREE.MathUtils.radToDeg(bearing(f.x, f.y)) + 720) % 360, turned });
+    const f = new THREE.Vector3(0, 0, -1).applyQuaternion(deviceQ).applyAxisAngle(Y, yawOffset);
+    if (h !== null) remember("north", { sum: (h + THREE.MathUtils.radToDeg(bearing(f.x, f.z)) + 720) % 360, turned });
   }
   $("ar-card").hidden = true;
   $("ar-cross").hidden = true;
@@ -650,31 +676,27 @@ function aligned(auto = false) {
   $("ar-step").hidden = mode === "xr";
   $("ar-height").hidden = mode === "xr"; // real AR finds the floor itself
   feet.visible = true;
-  markGoal();
+  createTags();
+  if (navigating) navigate(to);
+  else $("ar-text").textContent = "Tap a place to navigate";
   anchor = { x: pos.x, y: level, z: pos.y, steps };
   guiding = true;
 }
 
-/** The destination's pin and the names of the other places, for the route in hand. */
-function markGoal() {
+function navigate(next: Poi) {
+  to = next;
+  navigating = true;
+  goal = floorOf(to);
   pin.position.set(goal.x, goal.y, goal.z);
   pin.visible = true;
-  if (pin.userData.tall) pin.remove(pin.userData.tall as THREE.Object3D);
-  names.clear();
+  for (const { button, poi } of tags) button.setAttribute("aria-pressed", String(poi === to));
+  $<HTMLSelectElement>("ar-next-to").value = to.id;
+  lastRoute = -Infinity;
+  route = [];
+  onLine = false;
   arrived = false;
   saidKey = "";
-  const tall = label(to.name, "#12805c", 0.055);
-  tall.position.set(0, 1.75, 0);
-  pin.add(tall);
-  pin.userData.tall = tall;
-  for (const p of pois) {
-    if (p.id === to.id) continue;
-    const s = label(p.name, "rgba(18,22,20,0.82)", 0.036);
-    s.position.set(p.position[0], Math.max(p.position[1], 1.2) + 0.25, p.position[2]);
-    s.userData.at = new THREE.Vector2(p.position[0], p.position[2]);
-    s.userData.poi = p.id;
-    names.add(s);
-  }
+  $("ar-card").hidden = true;
 }
 
 /** A new destination from where the visitor already is: position and direction are kept, so nothing is lined up again. */
@@ -686,16 +708,9 @@ function nextRoute() {
   $("ar-next").hidden = false;
   $("ar-card").hidden = false;
 }
-function go(id?: string) {
-  const next = pois.find((p) => p.id === (id ?? $<HTMLSelectElement>("ar-next-to").value));
-  if (!next) return;
-  to = next;
-  goal = floorOf(to);
-  lastRoute = 0;
-  onLine = false;
-  route = [];
-  markGoal();
-  $("ar-card").hidden = true;
+function go() {
+  const next = pois.find((p) => p.id === $<HTMLSelectElement>("ar-next-to").value);
+  if (next) navigate(next);
 }
 
 // ---------------------------------------------------------------------------------------------- every frame
@@ -717,15 +732,23 @@ function guide(now: number) {
   }
   if (now - lastRoute < 350) return;
   lastRoute = now;
+  if (mode === "sensors") $("ar-mode").textContent = (motionSeen ? "Estimated · " + steps + " steps of " + STEP.toFixed(2) + " m" : "No step sensor · tap Step") + northLearnt();
+  if (!navigating) return;
   const far = Math.hypot(goal.x - pos.x, goal.z - pos.y) > ARRIVE_RADIUS * 2;
   let r = onLine && route.length > 1 ? { points: route, length: polylineLength(route), complete: true } : findRoute(nav, { x: pos.x, y: level, z: pos.y }, goal);
   // a search that goes nowhere while the goal is still far off started from a stray scrap of floor: the line in hand is kept
-  if (r && far && r.length < ARRIVE_RADIUS && route.length > 1) r = { points: route, length: polylineLength(route), complete: true };
+  if (r?.complete && far && r.length < ARRIVE_RADIUS && route.length > 1) r = { points: route, length: polylineLength(route), complete: true };
   if (now - lastKept > 2000) {
     lastKept = now;
     remember("last", { x: pos.x, z: pos.y, t: Date.now() });
   }
-  if (!r) return void ($("ar-text").textContent = "No walkable way from here. Tap the map where you are.");
+  if (!r || !r.complete) {
+    route = [];
+    layRibbon(route);
+    $("ar-text").textContent = "No complete route to " + to.name;
+    $("ar-sub").textContent = "Check your location or tap another place.";
+    return;
+  }
   route = r.points;
   layRibbon(route);
   const left = Math.hypot(goal.x - pos.x, goal.z - pos.y) < ARRIVE_RADIUS ? 0 : r.length;
@@ -744,11 +767,6 @@ function guide(now: number) {
     saidKey = c.key;
   }
   $("ar-sub").textContent = arrived ? "" : `${to.name} · ${left < 10 ? left.toFixed(1) : Math.round(left)} m · ${etaLabel(left)}`;
-  if (mode === "sensors") $("ar-mode").textContent = (motionSeen ? `Motion sensors · ${steps} steps of ${STEP.toFixed(2)} m` : "No step sensor: tap Step as you walk") + northLearnt();
-  for (const s of names.children) {
-    const d = (s.userData.at as THREE.Vector2).distanceTo(pos);
-    s.visible = d > 1.2 && d < 9; // not the place you are standing at, nor ones too far to matter
-  }
 }
 
 function drawMap() {
@@ -779,7 +797,7 @@ function drawMap() {
   }
   g.fillStyle = ROUTE;
   g.beginPath();
-  g.arc(X(goal.x), Z(goal.z), 8, 0, Math.PI * 2);
+  if (navigating) g.arc(X(goal.x), Z(goal.z), 8, 0, Math.PI * 2);
   g.fill();
   const f = forward();
   g.save();
@@ -889,6 +907,7 @@ function frame(now: number) {
     drawMap();
   }
   renderer.render(scene, camera);
+  if (guiding) projectTags();
 }
 
 // ---------------------------------------------------------------------------------------------- wiring
@@ -913,7 +932,8 @@ $("ar-narrower").addEventListener("click", () => trimView(2));
 $("ar-lower").addEventListener("click", () => trimEye(0.08));
 $("ar-raise").addEventListener("click", () => trimEye(-0.08));
 $("ar-end").addEventListener("click", nextRoute);
-$("ar-go").addEventListener("click", () => go());
+$("ar-cancel").addEventListener("click", () => { $("ar-card").hidden = true; });
+$("ar-go").addEventListener("click", go);
 const showVoice = () => {
   $("ar-voice").textContent = voiceOn ? "Voice on" : "Voice off";
   $("ar-voice").setAttribute("aria-pressed", String(voiceOn));
@@ -926,20 +946,6 @@ $("ar-voice").addEventListener("click", () => {
   showVoice();
 });
 
-/** The place whose name on the screen is nearest a tap, if one is close enough to have been meant. */
-function placeAt(clientX: number, clientY: number): string | null {
-  const r = canvas.getBoundingClientRect();
-  const cam = mode === "xr" ? renderer.xr.getCamera() : camera;
-  let best: string | null = null, bestD = 64; // a finger's width, in CSS pixels
-  for (const s of names.children) {
-    if (!s.visible) continue;
-    const v = s.getWorldPosition(tmpV).project(cam);
-    if (v.z > 1 || v.z < -1) continue; // behind the camera
-    const d = Math.hypot(r.left + ((v.x + 1) / 2) * r.width - clientX, r.top + ((1 - v.y) / 2) * r.height - clientY);
-    if (d < bestD) [best, bestD] = [s.userData.poi as string, d];
-  }
-  return best;
-}
 $("ar-restart").addEventListener("click", () => window.location.reload());
 $("ar-realign").addEventListener("click", () => {
   // by hand again, from a tagged place: the compass is not asked this time
@@ -963,9 +969,8 @@ map.addEventListener("click", (e) => {
   if (p) standAt({ x: p.x, z: p.z, y: p.y });
 });
 let drag: { x: number; y: number } | null = null;
-let press: { x: number; y: number; t: number } | null = null;
 canvas.addEventListener("pointerdown", (e) => {
-  press = { x: e.clientX, y: e.clientY, t: performance.now() };
+
   if (mode !== "preview") return;
   drag = { x: e.clientX, y: e.clientY };
   canvas.setPointerCapture(e.pointerId);
@@ -976,15 +981,7 @@ canvas.addEventListener("pointermove", (e) => {
   previewPitch = THREE.MathUtils.clamp(previewPitch + (e.clientY - drag.y) * 0.004, -1.2, 1.2);
   drag = { x: e.clientX, y: e.clientY };
 });
-canvas.addEventListener("pointerup", (e) => {
-  drag = null;
-  // a tap, not a drag: on a place's name it means "take me there"
-  if (guiding && press && Math.hypot(e.clientX - press.x, e.clientY - press.y) < 10 && performance.now() - press.t < 600) {
-    const id = placeAt(e.clientX, e.clientY);
-    if (id) go(id);
-  }
-  press = null;
-});
+canvas.addEventListener("pointerup", () => (drag = null));
 window.addEventListener("keydown", (e) => keys.add(e.code));
 window.addEventListener("keyup", (e) => keys.delete(e.code));
 window.addEventListener("resize", fitCamera);

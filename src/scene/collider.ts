@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { repairFloor } from "../venue/floorRepair";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { MeshBVH } from "three-mesh-bvh";
 import type { CleanupZone } from "../venue/types";
@@ -13,7 +14,7 @@ export const KEEP = "keepInCollider";
  * the minimap slices, regardless of whether it came from a scan or the demo.
  * Cleanup zones drop scan artifacts; meshes flagged with userData[KEEP] are never dropped.
  */
-export function buildCollider(root: THREE.Object3D, cleanup?: CleanupZone[]): THREE.Mesh {
+export function buildCollider(root: THREE.Object3D, cleanup?: CleanupZone[], repair = false): THREE.Mesh {
   root.updateMatrixWorld(true);
   const parts: THREE.BufferGeometry[] = [];
   root.traverse((obj) => {
@@ -36,6 +37,7 @@ export function buildCollider(root: THREE.Object3D, cleanup?: CleanupZone[]): TH
 
   const merged = mergeGeometries(parts, false);
   parts.forEach((g) => g.dispose());
+  if (repair) repairFloor(merged);
   (merged as THREE.BufferGeometry & { boundsTree?: MeshBVH }).boundsTree = new MeshBVH(merged);
 
   const collider = new THREE.Mesh(

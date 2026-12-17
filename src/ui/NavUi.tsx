@@ -231,9 +231,9 @@ export function PoiCard() {
             Jump there <kbd className="kbd">J</kbd>
           </button>
         </div>
-        <a className="btn-secondary mt-2 block text-center" href={`?venue=${venueIdFromUrl()}&ar=1&to=${poi.id}`} title="The route to this place, over your camera">
+        {!new URLSearchParams(location.search).has("import") && <a className="btn-secondary mt-2 block text-center" href={`?venue=${venueIdFromUrl()}&ar=1&to=${poi.id}`} title="The route to this place, over your camera">
           AR guide to here
-        </a>
+        </a>}
       </div>
     </section>
   );

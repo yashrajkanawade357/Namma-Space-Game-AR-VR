@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useThree } from "@react-three/fiber";
 import * as THREE from "three";
+import { alignRoom, planWalk } from "../venue/importGlb";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { PLYLoader } from "three/examples/jsm/loaders/PLYLoader.js";
 import { SparkRenderer, SplatMesh } from "@sparkjsdev/spark";
@@ -44,7 +45,12 @@ async function loadColliderSource(venue: VenueConfig, maxAnisotropy: number, onP
   if (venue.collider.url === "demo") return buildDemoLayout();
   // Phones get the lighter texture; desktops can afford the sharper one.
   const url = venue.collider.hiResUrl && !isTouchDevice() ? venue.collider.hiResUrl : venue.collider.url;
-  const gltf = await new GLTFLoader().loadAsync(url, (e) => {
+  const manager = new THREE.LoadingManager();
+  if (venue.local) manager.setURLModifier(path => {
+    if (!/^(blob:|data:)/i.test(path)) throw new Error("Embed all GLB assets.");
+    return path;
+  });
+  const gltf = await new GLTFLoader(manager).loadAsync(url, (e) => {
     if (e.total) onProgress(e.loaded / e.total);
   });
   const baked = isBaked(venue);
@@ -173,11 +179,13 @@ export function VenueScene({ venue, onSlice }: { venue: VenueConfig; onSlice: (s
 
         const pointsTask = venue.points ? loadPoints(venue.points) : Promise.resolve(null);
         const [source, , points] = await Promise.all([meshTask, splatTask, pointsTask]);
-        place(source, venue.collider);
+        if (cancelled) return;
+        if (venue.local) alignRoom(source, venue.local);
+        else place(source, venue.collider);
         // Collision is built in venue coordinates: the placed scan, plus floor patches and railings.
         const physics = new THREE.Group();
         physics.add(source, ...venueExtras(venue));
-        const collider = buildCollider(physics, venue.cleanup);
+        const collider = buildCollider(physics, venue.cleanup, !!venue.local);
         physics.remove(source);
         // Parts kept only for walking and routing (a venue that shows scanned seats still collides with
         // the clean modelled ones) are in the collision mesh now and are not drawn.
@@ -197,12 +205,23 @@ export function VenueScene({ venue, onSlice }: { venue: VenueConfig; onSlice: (s
         set({ loading: { label: "Mapping the walkable floor", progress: 0.97 } });
         const [nav, pois] = await Promise.all([
           buildNavWorldFromCollider(collider).catch((err: Error) => {
+            if (venue.local) throw new Error("No navigable floor found. Check the scale and up axis.");
             console.warn(err.message);
             return null;
           }),
-          loadPois(venue.id),
+          venue.local ? Promise.resolve([]) : loadPois(venue.id),
         ]);
-        if (cancelled) return;
+        if (cancelled) { nav?.query.destroy(); nav?.navMesh.destroy(); return; }
+        if (venue.local && nav) {
+          try {
+            const plan = planWalk(nav);
+            venue.spawn = plan.spawn;
+            pois.push(...plan.pois);
+          } catch (error) {
+            nav.query.destroy(); nav.navMesh.destroy();
+            throw error;
+          }
+        }
         setNavWorld(nav);
         // With a splat or point cloud, the mesh stays hidden and only drives physics; otherwise it is the view.
         setWorld({ visual: splat ?? points ?? source, collider });

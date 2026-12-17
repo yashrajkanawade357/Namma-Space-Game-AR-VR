@@ -144,6 +144,7 @@
             'div',
             { className: 'cta-row hero-anim' },
             enterButton('Explore the room', 'p', '/experience/'),
+            enterButton('Import GLB', 'ghost', '/experience/?import'),
             h(
               Button,
               { cls: 'ghost', url: '/experience/?edit=1' },

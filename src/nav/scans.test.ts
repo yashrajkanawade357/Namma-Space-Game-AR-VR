@@ -1,3 +1,4 @@
+import { alignRoom, planWalk } from "../venue/importGlb";
 import { existsSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import * as THREE from "three";
@@ -15,7 +16,7 @@ import { buildNavWorldFromCollider, findRoute, navMeshGeometryData, snapToFloor 
  * The venue's collision mesh exactly as the viewer builds it: the scan placed by venue.json,
  * plus floor patches and railings, minus the cleanup zones.
  */
-async function venueCollider(id: string): Promise<{ venue: VenueConfig; collider: THREE.Mesh }> {
+async function venueCollider(id: string, raw = false): Promise<{ venue: VenueConfig; collider: THREE.Mesh }> {
   const dir = `public/venues/${id}/`;
   const venue = JSON.parse(readFileSync(dir + "venue.json", "utf8")) as VenueConfig;
   const doc = await new NodeIO().read(dir + venue.collider.url);
@@ -35,6 +36,10 @@ async function venueCollider(id: string): Promise<{ venue: VenueConfig; collider
       m.applyMatrix4(new THREE.Matrix4().fromArray(node.getWorldMatrix()));
       source.add(m);
     }
+  }
+  if (raw) {
+    alignRoom(source, { up: "Y", scale: 1 });
+    return { venue, collider: buildCollider(source, undefined, true) };
   }
   const t = venue.collider;
   if (t.position) source.position.set(...t.position);
@@ -61,6 +66,24 @@ function floorArea(positions: Float32Array, indices: Uint32Array) {
 
 for (const id of ["hostel", "classroom", "friend-living-room", "outer-area", "auditorium", "auditorium-scan", "third-floor"]) {
   describe.runIf(existsSync(`public/venues/${id}/venue.json`))(`navmesh on the ${id} scan`, () => {
+    it("imports the raw GLB without authored floor patches, transforms or spawn", async () => {
+      const { collider } = await venueCollider(id, true);
+      const world = await buildNavWorldFromCollider(collider);
+      try {
+        const { spawn, pois } = planWalk(world);
+        const [x,y,z] = spawn.position;
+        const [tx,ty,tz] = pois[1].position;
+        const route = findRoute(world, { x,y,z }, { x: tx, y: ty, z: tz });
+        expect(route?.complete).toBe(true);
+        expect(route?.length).toBeGreaterThan(0.5);
+        console.log(id, "import route (m)", route?.length.toFixed(1));
+      } finally {
+        world.query.destroy();
+        world.navMesh.destroy();
+        collider.geometry.dispose();
+      }
+    }, 60000);
+
     it("builds a walkable floor, and every tagged place can be reached from the entrance", async () => {
       const { venue, collider } = await venueCollider(id);
       const world = await buildNavWorldFromCollider(collider);
