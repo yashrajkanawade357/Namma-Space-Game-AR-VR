@@ -1,4 +1,5 @@
 import { cue, speak, voiceWanted } from "../nav/voice";
+import { along, nearestPlace, railStep, rest, steadyHeading, turnBetween } from "./locate";
 import * as THREE from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { loadVenue, venueIdFromUrl } from "../venue/loadVenue";
@@ -7,7 +8,7 @@ import type { Poi } from "../poi/types";
 import type { VenueConfig } from "../venue/types";
 import { buildCollider, sliceCollider, type FloorSlice } from "../scene/collider";
 import { venueExtras } from "../scene/venueExtras";
-import { buildNavWorldFromCollider, findRoute, snapToFloor, type NavWorld, type Point } from "../nav/navmesh";
+import { buildNavWorldFromCollider, findRoute, polylineLength, snapToFloor, type NavWorld, type Point } from "../nav/navmesh";
 import { ARRIVE_RADIUS, etaLabel, nextInstruction } from "../nav/guidance";
 import "../index.css";
 import "./ar.css";
@@ -71,6 +72,11 @@ root.innerHTML = `
         <div id="ar-align" hidden>
           <button type="button" class="btn-primary" id="ar-aligned">Aligned</button>
         </div>
+        <div id="ar-next" hidden>
+          <label>Take me to<select id="ar-next-to"></select></label>
+          <button type="button" class="btn-primary" id="ar-go">Go</button>
+          <button type="button" class="chip" id="ar-restart">Line up again</button>
+        </div>
       </div>
       <div class="ar-bottom" id="ar-bottom" hidden>
         <canvas id="ar-map" width="360" height="360"></canvas>
@@ -86,6 +92,7 @@ root.innerHTML = `
           </div>
           <label class="chip ar-here">I am at<select id="ar-here"></select></label>
           <button type="button" class="chip" id="ar-end">New route</button>
+          <button type="button" class="chip" id="ar-realign" title="Stand at a tagged place and line the view up again by hand">Line up</button>
         </div>
       </div>
     </div>
@@ -116,7 +123,34 @@ let goal: Point;
 
 /** Where the visitor is on the venue's floor, and the turn that brings the device's own heading into the venue's. */
 const pos = new THREE.Vector2();
+/** Height of the floor the visitor stands on: 0 on the main floor, more on a stage or a stepped hall. */
+let level = 0;
 let yawOffset = 0;
+/** The compass, where the device has one (iPhone and iPad): its last settled readings, degrees clockwise from north. */
+const compass: { h: number; t: number }[] = [];
+const venueKey = (what: string) => `doorway:ar-${what}:${venueIdFromUrl()}`;
+const recall = <T>(what: string): T | null => {
+  try {
+    return JSON.parse(localStorage.getItem(venueKey(what)) ?? "null") as T | null;
+  } catch {
+    return null;
+  }
+};
+const remember = (what: string, value: unknown) => {
+  try {
+    localStorage.setItem(venueKey(what), JSON.stringify(value));
+  } catch {
+    /* private browsing: nothing is kept */
+  }
+};
+/** Walkable floor near a point: on the visitor's own level first, then on any other (a step up or down). */
+function floorNear(x: number, z: number, reach: number, at = level): Point | null {
+  for (const y of [at, 0, 0.125, 0.25, 0.375, 0.5, 0.625, 0.75, 0.875, 1.0]) {
+    const p = snapToFloor(nav, { x, y, z }, reach, y);
+    if (p && Math.abs(p.y - y) < 0.3) return p;
+  }
+  return null;
+}
 const deviceQ = new THREE.Quaternion(); // the device's attitude as its sensors (or the mouse, in preview) give it
 let previewYaw = 0;
 let previewPitch = -0.15;
@@ -232,7 +266,8 @@ world.add(names);
 async function load() {
   venue = await loadVenue(venueIdFromUrl());
   if (venue.collider.url === "demo") throw new Error("The AR guide needs a scanned venue. Open ?venue=<a scan>&ar=1.");
-  const gltf = await new GLTFLoader().loadAsync(venue.collider.url, (e) => {
+  // the light walking-only copy when the venue has one: the guide draws the route, not the model
+  const gltf = await new GLTFLoader().loadAsync(venue.collider.arUrl ?? venue.collider.url, (e) => {
     if (e.total) $("ar-note").textContent = `Reading the venue: ${Math.round((e.loaded / e.total) * 100)}%`;
   });
   const source = gltf.scene;
@@ -276,7 +311,10 @@ function fillForm() {
   const byName = [...pois].sort((a, b) => a.name.localeCompare(b.name));
   const options = (selected: string) => byName.map((p) => `<option value="${p.id}"${p.id === selected ? " selected" : ""}>${p.name}</option>`).join("");
   const has = (id: string | null) => (id && pois.some((p) => p.id === id) ? id : null);
-  const fromId = has(params.get("from")) ?? has("lifts") ?? pois[0].id;
+  // where the last route left the visitor, if that was within the last half hour: they need not say again
+  const left = recall<{ x: number; z: number; t: number }>("last");
+  const lastPlace = left && Date.now() - left.t < 30 * 60 * 1000 ? nearestPlace(pois, left) : null;
+  const fromId = has(params.get("from")) ?? lastPlace?.id ?? has("lifts") ?? pois[0].id;
   const toId = has(params.get("to")) ?? pois.find((p) => p.id !== fromId)!.id;
   $<HTMLSelectElement>("ar-from").innerHTML = options(fromId);
   $<HTMLSelectElement>("ar-to").innerHTML = options(toId);
@@ -287,8 +325,9 @@ function fillForm() {
   setFace();
   $("ar-from").addEventListener("change", setFace);
   $<HTMLSelectElement>("ar-here").innerHTML = `<option value="">…</option>` + options("");
+  $<HTMLSelectElement>("ar-next-to").innerHTML = options(toId);
   $("ar-title").textContent = venue.name;
-  $("ar-note").textContent = "Stand at a tagged place, face another one, and choose where to go.";
+  $("ar-note").textContent = lastPlace && !params.get("from") ? `You were last near ${lastPlace.name}, so that is filled in. Stand there, face the place named, and choose where to go.` : "Stand at a tagged place, face another one, and choose where to go.";
   $("ar-form").hidden = false;
 }
 
@@ -320,6 +359,11 @@ function screenTurn(beta: number, gamma: number): number {
 function onOrientation(e: DeviceOrientationEvent) {
   if (e.alpha === null || e.beta === null || e.gamma === null) return;
   sensorsSeen = true;
+  const c = e as DeviceOrientationEvent & { webkitCompassHeading?: number; webkitCompassAccuracy?: number };
+  if (typeof c.webkitCompassHeading === "number" && (c.webkitCompassAccuracy ?? 0) >= 0 && (c.webkitCompassAccuracy ?? 0) <= 30) {
+    compass.push({ h: c.webkitCompassHeading, t: performance.now() });
+    if (compass.length > 40) compass.shift();
+  }
   const rad = THREE.MathUtils.degToRad;
   const screen = rad(screenTurn(rad(e.beta), rad(e.gamma)));
   deviceQ.setFromEuler(new THREE.Euler(rad(e.beta), rad(e.alpha), -rad(e.gamma), "YXZ"));
@@ -328,19 +372,25 @@ function onOrientation(e: DeviceOrientationEvent) {
 }
 
 /** Counts steps from the bounce in the device's acceleration: one step each time it rises clear of its resting level. */
-let gravity = 9.81, bounce = 0, above = false, lastStep = 0;
+let gravity = 9.81, bounce = 0, above = false, lastStep = 0, swing = 0.9, steps = 0, motionSeen = false;
 function onMotion(e: DeviceMotionEvent) {
   const a = e.accelerationIncludingGravity;
   if (!a || a.x === null || a.y === null || a.z === null || !guiding || mode !== "sensors") return;
+  motionSeen = true;
   const m = Math.hypot(a.x, a.y, a.z);
   gravity += (m - gravity) * 0.02;
   bounce += (m - gravity - bounce) * 0.35;
+  // A tablet held in both hands bounces far less than a phone in one: the bar a step must clear follows how hard the device
+  // has lately been bouncing (half its recent peak), between a floor that standing still does not reach and the old fixed bar.
+  swing = Math.max(swing * 0.997, Math.abs(bounce));
+  const bar = THREE.MathUtils.clamp(swing * 0.5, 0.35, 1.0);
   const now = performance.now();
-  if (!above && bounce > 1.0 && now - lastStep > 330) {
+  if (!above && bounce > bar && now - lastStep > 300) {
     above = true;
     lastStep = now;
+    steps++;
     stepForward(STEP);
-  } else if (above && bounce < 0.3) above = false;
+  } else if (above && bounce < bar * 0.3) above = false;
 }
 
 /** The way the camera faces along the floor, in venue coordinates. */
@@ -357,13 +407,32 @@ function forward(): THREE.Vector2 {
 /** Walks a distance the way the camera faces, staying on the walkable floor. */
 function stepForward(distance: number) {
   if (mode === "xr") return;
+  if (mode === "preview" && params.has("follow") && route.length > 1) {
+    // rehearsing on a desk (?follow=1): each step also turns the view along the route, as a walker would turn
+    const a = along(route, 1.2);
+    if (Math.hypot(a.x - pos.x, a.z - pos.y) > 0.05) faceAlong(a.x - pos.x, a.z - pos.y);
+    deviceQ.setFromEuler(new THREE.Euler(previewPitch, previewYaw, 0, "YXZ"));
+    camera.quaternion.copy(deviceQ);
+  }
   const f = forward();
-  const next = snapToFloor(nav, { x: pos.x + f.x * distance, y: 0, z: pos.y + f.y * distance }, 0.7);
-  if (next) pos.set(next.x, next.z);
+  // Following the guide, the visitor walks the line it draws: the step is taken along that line, and the device's heading,
+  // which drifts, is eased towards it. Facing away from the line (?free=1 always), the heading is believed.
+  const rail = guiding && !arrived && !params.has("free") ? railStep({ x: f.x, z: f.y }, route, distance) : null;
+  // On the line the visitor is where the line is, and what is left of it stays the route: it is not worked out afresh from
+  // a point that, between two floors a hand apart (a landing and the hall beyond its door), could land on the wrong one.
+  const next = rail ? rail.point : floorNear(pos.x + f.x * distance, pos.y + f.y * distance, 0.7);
+  if (!next) return;
+  pos.set(next.x, next.z);
+  level = next.y;
+  onLine = !!rail;
+  if (rail) route = rest(route, distance);
+  if (rail && mode === "sensors") yawOffset += THREE.MathUtils.clamp(turnBetween(bearing(f.x, f.y), bearing(rail.dir.x, rail.dir.z)), -0.6, 0.6) * 0.08;
 }
 
 /** Puts the visitor at a point of the venue's floor, whatever the tracking is. */
-function standAt(p: { x: number; z: number }) {
+function standAt(p: { x: number; z: number; y?: number }) {
+  if (p.y !== undefined) level = p.y;
+  onLine = false;
   if (mode === "xr") {
     // Slide venue space so that the place the device is now becomes that point.
     const c = renderer.xr.getCamera().getWorldPosition(new THREE.Vector3());
@@ -433,6 +502,7 @@ async function start() {
   goal = floorOf(to);
   const here = floorOf(from);
   pos.set(here.x, here.z);
+  level = here.y;
   $("ar-form").hidden = true;
   $("ar-note").textContent = "Starting the camera…";
 
@@ -451,6 +521,19 @@ async function start() {
   $("ar-mode").hidden = false;
   fitCamera();
   faceAlong(face.position[0] - here.x, face.position[2] - here.z); // the preview needs no aiming; the others are aimed next
+  if (mode === "sensors" && !params.has("manual")) {
+    // The compass says which way the device faces, once one line-up by hand has told this venue's north (kept on this device,
+    // for this way of holding it). Then nothing is asked: the guide starts at once. "Line up" is there if it looks wrong.
+    await new Promise((r) => setTimeout(r, 400));
+    const north = recall<{ sum: number; turned: number }>("north");
+    const h = steadyHeading(compass, performance.now());
+    if (north && h !== null && north.turned === turned) {
+      const b = THREE.MathUtils.degToRad(north.sum - h);
+      faceAlong(Math.sin(b), Math.cos(b));
+      $("ar-mode").textContent = "Tracking: motion sensors, facing from the compass";
+      return void aligned(true);
+    }
+  }
   $("ar-title").textContent = "Line up";
   $("ar-note").textContent =
     mode === "preview"
@@ -460,9 +543,15 @@ async function start() {
   $("ar-align").hidden = false;
 }
 
-function aligned() {
+function aligned(auto = false) {
   const here = floorOf(from);
-  if (mode !== "preview") faceAlong(face.position[0] - here.x, face.position[2] - here.z);
+  if (!auto && mode !== "preview") faceAlong(face.position[0] - here.x, face.position[2] - here.z);
+  if (!auto && mode === "sensors") {
+    // lined up by hand: the compass reading now, against the direction now known, is this venue's north
+    const h = steadyHeading(compass, performance.now());
+    const f = forward();
+    if (h !== null) remember("north", { sum: (h + THREE.MathUtils.radToDeg(bearing(f.x, f.y)) + 720) % 360, turned });
+  }
   $("ar-card").hidden = true;
   $("ar-cross").hidden = true;
   $("ar-hud").hidden = false;
@@ -470,11 +559,22 @@ function aligned() {
   $("ar-step").hidden = mode === "xr";
   $("ar-height").hidden = mode === "xr"; // real AR finds the floor itself
   feet.visible = true;
+  markGoal();
+  guiding = true;
+}
+
+/** The destination's pin and the names of the other places, for the route in hand. */
+function markGoal() {
   pin.position.set(goal.x, goal.y, goal.z);
   pin.visible = true;
+  if (pin.userData.tall) pin.remove(pin.userData.tall as THREE.Object3D);
+  names.clear();
+  arrived = false;
+  saidKey = "";
   const tall = label(to.name, "#12805c", 0.055);
   tall.position.set(0, 1.75, 0);
   pin.add(tall);
+  pin.userData.tall = tall;
   for (const p of pois) {
     if (p.id === to.id) continue;
     const s = label(p.name, "rgba(18,22,20,0.82)", 0.036);
@@ -482,7 +582,27 @@ function aligned() {
     s.userData.at = new THREE.Vector2(p.position[0], p.position[2]);
     names.add(s);
   }
-  guiding = true;
+}
+
+/** A new destination from where the visitor already is: position and direction are kept, so nothing is lined up again. */
+function nextRoute() {
+  const near = nearestPlace(pois, { x: pos.x, z: pos.y });
+  $("ar-title").textContent = "Where next?";
+  $("ar-note").textContent = `You are ${near ? `near ${near.name}` : "where the last route left you"}. Your place and direction are kept: just choose where to go.`;
+  for (const id of ["ar-form", "ar-align"]) $(id).hidden = true;
+  $("ar-next").hidden = false;
+  $("ar-card").hidden = false;
+}
+function go() {
+  const next = pois.find((p) => p.id === $<HTMLSelectElement>("ar-next-to").value);
+  if (!next) return;
+  to = next;
+  goal = floorOf(to);
+  lastRoute = 0;
+  onLine = false;
+  route = [];
+  markGoal();
+  $("ar-card").hidden = true;
 }
 
 // ---------------------------------------------------------------------------------------------- every frame
@@ -491,6 +611,9 @@ let route: Point[] = [];
 let lastRoute = 0;
 let arrived = false;
 let saidKey = "";
+let lastKept = 0;
+/** True while the visitor is walking the drawn line: the route is then what is left of that line, not a fresh search. */
+let onLine = false;
 function guide(now: number) {
   if (mode === "xr") {
     const c = renderer.xr.getCamera().getWorldPosition(tmpV);
@@ -499,7 +622,14 @@ function guide(now: number) {
   }
   if (now - lastRoute < 350) return;
   lastRoute = now;
-  const r = findRoute(nav, { x: pos.x, y: 0, z: pos.y }, goal);
+  const far = Math.hypot(goal.x - pos.x, goal.z - pos.y) > ARRIVE_RADIUS * 2;
+  let r = onLine && route.length > 1 ? { points: route, length: polylineLength(route), complete: true } : findRoute(nav, { x: pos.x, y: level, z: pos.y }, goal);
+  // a search that goes nowhere while the goal is still far off started from a stray scrap of floor: the line in hand is kept
+  if (r && far && r.length < ARRIVE_RADIUS && route.length > 1) r = { points: route, length: polylineLength(route), complete: true };
+  if (now - lastKept > 2000) {
+    lastKept = now;
+    remember("last", { x: pos.x, z: pos.y, t: Date.now() });
+  }
   if (!r) return void ($("ar-text").textContent = "No walkable way from here. Tap the map where you are.");
   route = r.points;
   layRibbon(route);
@@ -514,6 +644,7 @@ function guide(now: number) {
     saidKey = c.key;
   }
   $("ar-sub").textContent = arrived ? "" : `${to.name} · ${left < 10 ? left.toFixed(1) : Math.round(left)} m · ${etaLabel(left)}`;
+  if (mode === "sensors") $("ar-mode").textContent = motionSeen ? `Motion sensors · ${steps} steps counted` : "No step sensor: tap Step as you walk";
   for (const s of names.children) {
     const d = (s.userData.at as THREE.Vector2).distanceTo(pos);
     s.visible = d > 1.2 && d < 9; // not the place you are standing at, nor ones too far to matter
@@ -597,11 +728,11 @@ function frame(now: number) {
       previewYaw += ((keys.has("KeyA") || keys.has("ArrowLeft") ? 1 : 0) - (keys.has("KeyD") || keys.has("ArrowRight") ? 1 : 0)) * 1.6 * dt;
       camera.quaternion.copy(deviceQ);
     } else camera.quaternion.setFromAxisAngle(Y, yawOffset).multiply(deviceQ);
-    camera.position.set(pos.x, eye, pos.y);
+    camera.position.set(pos.x, level + eye, pos.y);
   }
   if (guiding) {
     guide(now);
-    feet.position.set(pos.x, 0.04, pos.y);
+    feet.position.set(pos.x, level + 0.04, pos.y);
     ribbonMap.offset.y -= dt * 0.9;
     pinCone.position.y = 1.15 + Math.sin(now / 300) * 0.06;
     drawMap();
@@ -612,7 +743,7 @@ function frame(now: number) {
 // ---------------------------------------------------------------------------------------------- wiring
 
 $("ar-start").addEventListener("click", () => void start());
-$("ar-aligned").addEventListener("click", aligned);
+$("ar-aligned").addEventListener("click", () => aligned());
 $("ar-left").addEventListener("click", () => turnOverlay(THREE.MathUtils.degToRad(4)));
 $("ar-right").addEventListener("click", () => turnOverlay(THREE.MathUtils.degToRad(-4)));
 $("ar-step").addEventListener("click", () => stepForward(STEP));
@@ -623,20 +754,28 @@ const trimEye = (by: number) => {
 };
 $("ar-lower").addEventListener("click", () => trimEye(0.08));
 $("ar-raise").addEventListener("click", () => trimEye(-0.08));
-$("ar-end").addEventListener("click", () => window.location.reload());
+$("ar-end").addEventListener("click", nextRoute);
+$("ar-go").addEventListener("click", go);
+$("ar-restart").addEventListener("click", () => window.location.reload());
+$("ar-realign").addEventListener("click", () => {
+  // by hand again, from a tagged place: the compass is not asked this time
+  const u = new URL(window.location.href);
+  u.searchParams.set("manual", "1");
+  window.location.href = u.toString();
+});
 $<HTMLSelectElement>("ar-here").addEventListener("change", (e) => {
   const p = pois.find((x) => x.id === (e.target as HTMLSelectElement).value);
   if (p) {
     const f = floorOf(p);
-    standAt({ x: f.x, z: f.z });
+    standAt({ x: f.x, z: f.z, y: f.y });
   }
   (e.target as HTMLSelectElement).value = "";
 });
 map.addEventListener("click", (e) => {
   const r = map.getBoundingClientRect();
   const k = Number(map.dataset.k), sx = map.width / r.width;
-  const p = snapToFloor(nav, { x: ((e.clientX - r.left) * sx - Number(map.dataset.ox)) / k, y: 0, z: ((e.clientY - r.top) * sx - Number(map.dataset.oz)) / k }, 1.5);
-  if (p) standAt({ x: p.x, z: p.z });
+  const p = floorNear(((e.clientX - r.left) * sx - Number(map.dataset.ox)) / k, ((e.clientY - r.top) * sx - Number(map.dataset.oz)) / k, 1.5);
+  if (p) standAt({ x: p.x, z: p.z, y: p.y });
 });
 let drag: { x: number; y: number } | null = null;
 canvas.addEventListener("pointerdown", (e) => {

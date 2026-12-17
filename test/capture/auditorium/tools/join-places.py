@@ -23,7 +23,7 @@ dump(vid + "/pois.json", {**outer, "pois": places} if wrap else places)
 ov, hv = load("outer-area/venue.json"), load(hall + "/venue.json")
 v = dict(ov); v["id"] = vid; v["name"] = "Auditorium and outer area"; n = len(places)
 v["subtitle"] = f"The lobby, lifts, stairs and corridors, and through the two rear doors the auditorium · {n} tagged places"
-v["collider"] = {**ov["collider"], "url": vid + ".glb", "hiResUrl": vid + ".glb", "enclosed": True, "floorGloss": hv["collider"]["floorGloss"], "glossMesh": hv["collider"]["glossMesh"]}
+v["collider"] = {**ov["collider"], "url": vid + ".glb", "hiResUrl": vid + ".glb", "enclosed": True, "floorGloss": hv["collider"]["floorGloss"], "glossMesh": hv["collider"]["glossMesh"], "arUrl": vid + "-ar.glb"}
 v["credits"] = ["The outer area and the auditorium, each built on its own, joined at the two rear doors of the hall: the lobby's two flights of stairs climb to them (third-floor evacuation plan). The doors are shown but not solid: you walk through them", *[x for x in ov.get("credits", [])], *[x for x in hv.get("credits", [])]]
 dump(vid + "/venue.json", v)
 i = load("index.json"); L = i["venues"] if isinstance(i, dict) else i; L[:] = [e for e in L if e["id"] != vid]; k = next(j for j, e in enumerate(L) if e["id"] == "outer-area")

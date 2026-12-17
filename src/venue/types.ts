@@ -64,6 +64,8 @@ export interface VenueConfig {
     url: string | "demo";
     /** Same mesh with a sharper texture, loaded on desktops instead of `url`. */
     hiResUrl?: string;
+    /** A light copy holding only the shapes a visitor walks on and around (pipeline/nav-only.mjs), loaded by the AR guide instead of `url`. */
+    arUrl?: string;
     /**
      * "baked" (default for scans) shows the texture as captured, since the real lighting is
      * already in it; "lit" shades the mesh with scene lights.

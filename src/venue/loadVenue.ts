@@ -47,5 +47,6 @@ export async function loadVenue(id: string): Promise<VenueConfig> {
   if (venue.points) venue.points.url = resolve(venue.points.url);
   if (venue.collider.url !== "demo") venue.collider.url = resolve(venue.collider.url);
   if (venue.collider.hiResUrl) venue.collider.hiResUrl = resolve(venue.collider.hiResUrl);
+  if (venue.collider.arUrl) venue.collider.arUrl = resolve(venue.collider.arUrl);
   return venue;
 }

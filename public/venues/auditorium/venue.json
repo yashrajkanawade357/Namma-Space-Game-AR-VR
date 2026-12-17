@@ -18,7 +18,8 @@
     "hiResUrl": "auditorium.glb",
     "floorGloss": 0.34,
     "glossMesh": "stage-floor",
-    "enclosed": true
+    "enclosed": true,
+    "arUrl": "auditorium-ar.glb"
   },
   "spawn": {
     "position": [

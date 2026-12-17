@@ -18,7 +18,8 @@
     "hiResUrl": "third-floor.glb",
     "floorGloss": 0.3,
     "enclosed": true,
-    "glossMesh": "stage-floor"
+    "glossMesh": "stage-floor",
+    "arUrl": "third-floor-ar.glb"
   },
   "spawn": {
     "position": [

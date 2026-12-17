@@ -16,7 +16,8 @@
     ],
     "scale": 1,
     "hiResUrl": "outer-area.glb",
-    "floorGloss": 0.62
+    "floorGloss": 0.62,
+    "arUrl": "outer-area-ar.glb"
   },
   "spawn": {
     "position": [
