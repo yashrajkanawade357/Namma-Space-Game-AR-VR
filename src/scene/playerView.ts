@@ -21,4 +21,8 @@ export const playerView = {
   kick: 0,
   /** Arena: how fast the view turns, as a fraction of normal (slower while looking through the scope). */
   lookScale: 1,
+  /** VR (src/vr): where the device is pointing; while set, the view follows it instead of the mouse. */
+  gaze: null as { yaw: number; pitch: number } | null,
+  /** VR: the walker steps forward until this time (performance.now()), set at each real step taken. */
+  stepUntil: 0,
 };

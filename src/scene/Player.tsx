@@ -213,7 +213,13 @@ export function Player({ venue, collider }: { venue: VenueConfig; collider: THRE
     // Input → desired horizontal direction in world space.
     let fwd = 0;
     let side = 0;
+    if (playerView.gaze && !helpOpen) {
+      body.yaw = playerView.gaze.yaw;
+      body.pitch = THREE.MathUtils.clamp(playerView.gaze.pitch, -1.45, 1.45);
+    }
     if (!helpOpen && !playerView.frozen) {
+      // A real step taken (VR) carries the walker forward for about half a second.
+      if (playerView.stepUntil > performance.now()) fwd += 0.8;
       if (k.has("KeyW") || k.has("ArrowUp")) fwd += 1;
       if (k.has("KeyS") || k.has("ArrowDown")) fwd -= 1;
       if (k.has("KeyD") || k.has("ArrowRight")) side += 1;

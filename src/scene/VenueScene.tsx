@@ -1,5 +1,6 @@
 import { Suspense, lazy, useEffect, useMemo, useState } from "react";
 import { playing } from "../play/mode";
+import { vr } from "../vr/mode";
 import { useThree } from "@react-three/fiber";
 import * as THREE from "three";
 import { alignRoom, planWalk } from "../venue/importGlb";
@@ -25,6 +26,10 @@ import { loadDraft } from "../poi/editorStore";
 
 // The arena (?play): other players, the blaster and the match, loaded only when asked for.
 const PlayLayer = lazy(() => import("../play/PlayLayer"));
+// The VR walk (?vr): the device's sensors steer the walker, the picture can split in two, and a lecture waits in the hall.
+const VrRig = lazy(() => import("../vr/VrRig"));
+const Lecture = lazy(() => import("../vr/Lecture"));
+const vrWalk = vr && !playing;
 
 const deg = (v?: Vec3) => (v ? new THREE.Euler(...v.map(THREE.MathUtils.degToRad) as Vec3) : new THREE.Euler());
 
@@ -266,7 +271,14 @@ export function VenueScene({ venue, onSlice }: { venue: VenueConfig; onSlice: (s
       {world && <primitive object={world.collider} visible={showCollider} />}
       {world && <Player venue={venue} collider={world.collider} />}
       {world && <CameraDirector bounds={world.collider.geometry.boundingBox!} />}
-      {world && isBaked(venue) && !venue.splat && quality !== "low" && <ScanGrade />}
+      {/* The VR walk draws the picture itself (one or two), so the grading pass, which also draws it, stays out. */}
+      {world && isBaked(venue) && !venue.splat && quality !== "low" && !vrWalk && <ScanGrade />}
+      {world && vrWalk && (
+        <Suspense fallback={null}>
+          <VrRig />
+          <Lecture />
+        </Suspense>
+      )}
       {world && !playing && <NavLayer />}
       {world && !playing && <PoiLayer collider={world.collider} />}
       {world && playing && (

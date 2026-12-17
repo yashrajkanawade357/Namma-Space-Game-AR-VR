@@ -45,6 +45,12 @@ export function TopBar({ venue, isDemo }: { venue: VenueConfig; isDemo: boolean 
             {playing ? "Exit arena" : "Play"}
           </a>
         )}
+        {/* The VR walk: the same venue with the device as a window into it (src/vr). */}
+        {!venue.local && !playing && (
+          <a href={`?venue=${venue.id}&vr`} className="chip !border-[var(--route)] !font-semibold !text-[var(--route-fg)]" title="VR walk: turn the device to look, walk to move" aria-label="Open the VR walk">
+            VR
+          </a>
+        )}
         {/* The AR guide is its own page on the same venue (src/ar): the route drawn over the device's camera. It needs a scan. */}
         {!isDemo && !venue.local && (
           <a href={`?venue=${venue.id}&ar=1`} className="chip mr-1 !border-[var(--route)] !font-semibold !text-[var(--route-fg)]" title="AR guide: the route over your camera" aria-label="Open the AR guide">

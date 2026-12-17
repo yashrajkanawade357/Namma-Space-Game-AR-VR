@@ -2,6 +2,7 @@ import { ImportRoom } from "./ui/ImportRoom";
 import { VoiceGuide } from "./ui/VoiceGuide";
 import { Suspense, lazy, useCallback, useEffect, useState } from "react";
 import { playing } from "./play/mode";
+import { useVr, vr } from "./vr/mode";
 import { Canvas } from "@react-three/fiber";
 import * as THREE from "three";
 import { QUALITY_DPR, useApp } from "./store";
@@ -18,6 +19,8 @@ import { useDeepLink } from "./nav/useDeepLink";
 const importing = new URLSearchParams(location.search).has("import");
 // The arena (?play) is loaded only when asked for.
 const PlayHud = lazy(() => import("./play/PlayHud"));
+// So is the VR walk (?vr).
+const VrHud = lazy(() => import("./vr/VrHud"));
 
 export default function App() {
   const [venue, setVenue] = useState<VenueConfig | null>(null);
@@ -26,6 +29,8 @@ export default function App() {
   const quality = useApp((s) => s.quality);
   const view = useApp((s) => s.view);
   const pois = useApp((s) => s.pois.length);
+  // In split view the page's own panels would sit across both eyes' pictures: they step aside.
+  const split = useVr((s) => s.split);
   useDeepLink();
 
   useEffect(() => {
@@ -75,7 +80,7 @@ export default function App() {
       )}
 
       {venue && (
-        <div className="hud pointer-events-none absolute inset-0 z-20 flex flex-col">
+        <div className={"hud pointer-events-none absolute inset-0 z-20 flex flex-col" + (split ? " hidden" : "")}>
           <div className="flex items-start justify-between gap-3">
             <div className="flex min-w-0 flex-1 flex-wrap items-start gap-2">
               <TopBar venue={venue} isDemo={isDemo} />
@@ -109,8 +114,13 @@ export default function App() {
         </div>
       )}
 
-      {venue && !playing && <FullscreenPrompt />}
-      {venue && !playing && <HelpOverlay canvas={canvas} venue={venue} />}
+      {venue && !playing && !vr && <FullscreenPrompt />}
+      {venue && !playing && !vr && <HelpOverlay canvas={canvas} venue={venue} />}
+      {venue && vr && !playing && (
+        <Suspense fallback={null}>
+          <VrHud venue={venue} canvas={canvas} />
+        </Suspense>
+      )}
       {venue && !playing && <SearchPalette />}
       {venue && !playing && <NavShortcuts />}
       {venue && !playing && <VoiceGuide venueName={venue.name} />}

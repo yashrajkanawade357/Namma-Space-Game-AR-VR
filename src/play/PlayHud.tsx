@@ -131,6 +131,10 @@ function Lobby({ venue }: { venue: VenueConfig }) {
         <button type="button" className="play-btn mt-2 w-full" disabled={busy} onClick={() => open(null)}>
           Practice against bots
         </button>
+        {/* This panel covers the top bar, so the way out is here too. */}
+        <a href={`?venue=${venue.id}`} className="mt-3 inline-block text-[12px] text-[var(--muted)] underline">
+          ← Exit the arena
+        </a>
         {error && <p className="mt-3 text-[12px] text-[var(--warn)]">{error}</p>}
       </div>
       <div>
@@ -202,9 +206,14 @@ function Room({ venue, onEnter }: { venue: VenueConfig; onEnter: () => void }) {
           </span>
         </div>
         {error && <p className="mt-3 text-[12px] text-[var(--warn)]">{error}</p>}
-        <button type="button" className="mt-3 text-[12px] text-[var(--muted)] underline" onClick={leave}>
-          Leave {solo ? "practice" : "the room"}
-        </button>
+        <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-[12px] text-[var(--muted)]">
+          <button type="button" className="underline" onClick={leave}>
+            Leave {solo ? "practice" : "the room"}
+          </button>
+          <a href={`?venue=${venue.id}`} className="underline">
+            ← Exit the arena
+          </a>
+        </div>
       </div>
       <div>
         <CharacterPicker />

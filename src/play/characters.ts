@@ -42,7 +42,10 @@ interface Template {
   scale: number;
 }
 
-const cache = new Map<number, Promise<Template>>();
+/** The lecturer of the VR lecture (src/vr): Quaternius's man in a suit, CC0. Not one of the players' characters. */
+export const LECTURER: Character = { id: "m-suit", name: "Lecturer", blurb: "", file: "m-suit.glb", motion: "cyber.glb", idle: "CharacterArmature|Idle_Neutral", run: "CharacterArmature|Walk", turn: Math.PI };
+
+const cache = new Map<string, Promise<Template>>();
 const files = new Map<string, Promise<{ scene: THREE.Object3D; animations: THREE.AnimationClip[] }>>();
 const file = (name: string) => {
   let f = files.get(name);
@@ -62,10 +65,9 @@ function borrow(clips: THREE.AnimationClip[], figure: THREE.Object3D, wanted: st
     .map((clip) => new THREE.AnimationClip(clip.name, clip.duration, clip.tracks.filter((t) => t.name.endsWith(".quaternion") && bones.has(t.name.slice(0, t.name.lastIndexOf("."))))));
 }
 
-function load(index: number): Promise<Template> {
-  let t = cache.get(index);
+function load(c: Character): Promise<Template> {
+  let t = cache.get(c.id);
   if (!t) {
-    const c = CHARACTERS[index];
     t = Promise.all([file(c.file), c.motion ? file(c.motion) : null]).then(([gltf, motion]) => {
       // A model that is both a character and another's source of motion is loaded once: work on a copy.
       const scene = cloneSkinned(gltf.scene);
@@ -95,7 +97,7 @@ function load(index: number): Promise<Template> {
       const tall = box.max.y - box.min.y;
       return { scene, clips, scale: tall > 0.01 ? HEIGHT / tall : 1 };
     });
-    cache.set(index, t);
+    cache.set(c.id, t);
   }
   return t;
 }
@@ -107,9 +109,9 @@ export interface Figure {
 }
 
 /** A character of its own to place in the scene: its own skeleton and its own animation. */
-export async function makeFigure(index: number): Promise<Figure> {
-  const c = CHARACTERS[index];
-  const t = await load(index);
+export async function makeFigure(who: number | Character): Promise<Figure> {
+  const c = typeof who === "number" ? CHARACTERS[who] : who;
+  const t = await load(c);
   const body = cloneSkinned(t.scene);
   body.scale.multiplyScalar(t.scale);
   body.rotation.y += c.turn;
@@ -165,4 +167,4 @@ export function portrait(index: number, pace = 0): Promise<string> {
 }
 
 /** Starts the downloads early, so the first opponent does not appear late. */
-export const preloadCharacters = () => CHARACTERS.forEach((_, i) => void load(i).catch(() => undefined));
+export const preloadCharacters = () => CHARACTERS.forEach((c) => void load(c).catch(() => undefined));
