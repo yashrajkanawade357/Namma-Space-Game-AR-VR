@@ -1,3 +1,4 @@
+import { setVoiceGuide, voiceGuideAvailable } from "./VoiceGuide";
 import { useEffect, useRef, useState } from "react";
 import { isTouchDevice, toggleOverview, useApp, type Quality } from "../store";
 import { toggleEditMode } from "../poi/editorStore";
@@ -12,6 +13,7 @@ function requestWalk(canvas: HTMLCanvasElement | null) {
 export function TopBar({ venue, isDemo }: { venue: VenueConfig; isDemo: boolean }) {
   const set = useApp((s) => s.set);
   const settingsOpen = useApp((s) => s.settingsOpen);
+  const voiceGuide = useApp((s) => s.voiceGuide);
   const view = useApp((s) => s.view);
   const [isFs, setIsFs] = useState(() => !!document.fullscreenElement);
   useEffect(() => {
@@ -48,6 +50,12 @@ export function TopBar({ venue, isDemo }: { venue: VenueConfig; isDemo: boolean 
         <IconButton label={isFs ? "Exit full screen" : "Full screen"} pressed={isFs} onClick={toggleFs}>
           <path d="M8 3H5a2 2 0 0 0-2 2v3M21 8V5a2 2 0 0 0-2-2h-3M3 16v3a2 2 0 0 0 2 2h3M16 21h3a2 2 0 0 0 2-2v-3" />
         </IconButton>
+        {voiceGuideAvailable() && (
+          <IconButton label={voiceGuide ? "Voice guide on: turn it off (M)" : "Voice guide for visitors who cannot see the screen (M)"} pressed={voiceGuide} onClick={() => setVoiceGuide(!voiceGuide)}>
+            <path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5H4Z" />
+            <path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11" />
+          </IconButton>
+        )}
         <IconButton label="Controls" onClick={() => set({ helpOpen: true })}>
           <path d="M9.1 9a3 3 0 0 1 5.8 1c0 2-3 2-3 4M12 17h.01" />
           <circle cx="12" cy="12" r="9" />
@@ -242,6 +250,8 @@ export function HelpOverlay({ canvas, venue }: { canvas: HTMLCanvasElement | nul
         ["Ctrl K", "Search for a place"],
         ["Click", "Aim at a room or object to see its name"],
         ["G", "Walk me there, while navigating"],
+        ["M", "Voice guide on or off"],
+        ["N", "Voice guide: hear what is near you"],
         ["R", "Back to the start"],
         ["V", "Overview of the whole space"],
         ["H", "Show these controls"],

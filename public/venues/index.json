@@ -6,6 +6,11 @@
       "subtitle": "Living and dining areas connected to the bedroom · 24 tagged places"
     },
     {
+      "id": "third-floor",
+      "name": "Auditorium and outer area",
+      "subtitle": "The lobby, lifts, stairs and corridors, and through the two rear doors the auditorium · 44 tagged places"
+    },
+    {
       "id": "outer-area",
       "name": "Outer area",
       "subtitle": "Lobby, lifts, stairs and corridors outside the auditorium · 23 tagged places"
@@ -13,12 +18,12 @@
     {
       "id": "auditorium",
       "name": "Auditorium",
-      "subtitle": "Stage, front of the hall and 115 seats · 21 tagged places"
+      "subtitle": "Stage, front of the hall and 102 seats in nine rows · 21 tagged places"
     },
     {
       "id": "auditorium-scan",
       "name": "Auditorium (scans)",
-      "subtitle": "Clean floors and walls wearing the scans' pictures, with the scanned objects standing in them · 21 tagged places"
+      "subtitle": "Clean floors and walls wearing the scans' pictures, the scanned objects standing in them, and a detailed chair at each of the 102 seats · 21 tagged places"
     }
   ]
 }

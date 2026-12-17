@@ -10,5 +10,8 @@ mkdir -p "$O/tex" "$O/bake"
 python -I "$H/textures/mktex.py" "$P" "$O/tex" | tail -1
 "$BLENDER" --background --python "$H/blender/auditorium.py" -- "$O/tex" "$O/bake" "$Q" "$ONLY" 2>&1 | grep -E "^AUD"
 python -I "$H/light-pictures.py" "$O/bake"
-node "$R/pipeline/assemble-lit.mjs" "$R" "$O/bake" "$O/tex" "$R/public/venues/auditorium/auditorium.glb" 2>&1 | grep -v Deprecat
+node "$R/pipeline/assemble-lit.mjs" "$R" "$O/bake" "$O/tex" "$O/model.glb" 2>&1 | grep -v Deprecat
+# the fire extinguishers are copies of the outer area's (build that venue first)
+node "$H/tools/extinguishers.mjs" "$R" "$R/public/venues/outer-area/outer-area.glb" "$O/extinguishers.glb" 2>&1 | grep -v -E "Deprecat|prune"
+node "$R/pipeline/merge-glb.mjs" "$O/model.glb" "$R/public/venues/auditorium/auditorium.glb" "$O/extinguishers.glb" 2>&1 | tail -1
 node "$R/pipeline/check-venue.mjs" "$R/public/venues/auditorium" | tail -3
