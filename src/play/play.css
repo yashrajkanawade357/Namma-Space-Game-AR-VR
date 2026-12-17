@@ -1,0 +1,94 @@
+/* The arena's heads-up display: dark glass over the scan, whatever the page theme. */
+.play-glass {
+  background: rgb(12 16 14 / 0.72);
+  color: #eef3f0;
+  border: 1px solid rgb(255 255 255 / 0.12);
+  border-radius: 10px;
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+.play-hit {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 26px;
+  height: 26px;
+  margin: -13px 0 0 -13px;
+  opacity: 0;
+  animation: play-hit 0.22s ease-out;
+  background:
+    linear-gradient(45deg, transparent 44%, #fff 44%, #fff 56%, transparent 56%),
+    linear-gradient(-45deg, transparent 44%, #fff 44%, #fff 56%, transparent 56%);
+  -webkit-mask: radial-gradient(circle, transparent 5px, #000 6px);
+  mask: radial-gradient(circle, transparent 5px, #000 6px);
+}
+@keyframes play-hit {
+  from { opacity: 1; transform: scale(1.25); }
+  to { opacity: 0; transform: scale(0.9); }
+}
+.play-hurt {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  animation: play-hurt 0.45s ease-out;
+  background: radial-gradient(ellipse at center, transparent 45%, rgb(220 40 30 / 0.55) 100%);
+}
+@keyframes play-hurt {
+  from { opacity: 1; }
+  to { opacity: 0; }
+}
+.play-out {
+  background: radial-gradient(ellipse at center, rgb(10 12 11 / 0.35), rgb(10 12 11 / 0.8));
+}
+.play-char {
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 8px 6px;
+  text-align: center;
+  font-size: 12px;
+}
+.play-char[aria-pressed="true"] {
+  border-color: var(--route);
+  box-shadow: inset 0 0 0 1px var(--route);
+  background: color-mix(in srgb, var(--route) 12%, transparent);
+}
+.play-char img {
+  display: block;
+  width: 100%;
+  max-width: 96px;
+  margin-inline: auto;
+  aspect-ratio: 1;
+  object-fit: contain;
+  margin-bottom: 4px;
+}
+.play-input {
+  width: 100%;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 8px 10px;
+  font-size: 14px;
+  background: transparent;
+  color: var(--fg);
+}
+.play-btn {
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 9px 12px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.play-btn:hover {
+  background: var(--sunk);
+}
+.play-fire {
+  width: 84px;
+  height: 84px;
+  border-radius: 50%;
+  background: rgb(79 230 255 / 0.28);
+  border: 2px solid rgb(79 230 255 / 0.8);
+  color: #fff;
+  font-weight: 700;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}

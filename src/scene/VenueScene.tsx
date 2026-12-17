@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useState } from "react";
+import { Suspense, lazy, useEffect, useMemo, useState } from "react";
+import { playing } from "../play/mode";
 import { useThree } from "@react-three/fiber";
 import * as THREE from "three";
 import { alignRoom, planWalk } from "../venue/importGlb";
@@ -21,6 +22,9 @@ import { loadPois } from "../poi/loadPois";
 import { PoiLayer } from "../poi/PoiLayer";
 import { PoiEditorScene } from "../poi/PoiEditor";
 import { loadDraft } from "../poi/editorStore";
+
+// The arena (?play): other players, the blaster and the match, loaded only when asked for.
+const PlayLayer = lazy(() => import("../play/PlayLayer"));
 
 const deg = (v?: Vec3) => (v ? new THREE.Euler(...v.map(THREE.MathUtils.degToRad) as Vec3) : new THREE.Euler());
 
@@ -263,8 +267,13 @@ export function VenueScene({ venue, onSlice }: { venue: VenueConfig; onSlice: (s
       {world && <Player venue={venue} collider={world.collider} />}
       {world && <CameraDirector bounds={world.collider.geometry.boundingBox!} />}
       {world && isBaked(venue) && !venue.splat && quality !== "low" && <ScanGrade />}
-      {world && <NavLayer />}
-      {world && <PoiLayer collider={world.collider} />}
+      {world && !playing && <NavLayer />}
+      {world && !playing && <PoiLayer collider={world.collider} />}
+      {world && playing && (
+        <Suspense fallback={null}>
+          <PlayLayer venue={venue} collider={world.collider} />
+        </Suspense>
+      )}
       {world && editMode && <PoiEditorScene collider={world.collider} />}
     </>
   );

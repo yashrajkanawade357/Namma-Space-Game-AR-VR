@@ -7,6 +7,7 @@ import type { VenueConfig } from "../venue/types";
 import { playerView } from "./playerView";
 import { pointAlong, setAutoWalk } from "../nav/runtime";
 import { AGENT } from "../nav/navmesh";
+import { playing } from "../play/mode";
 
 /** Same as the routing agent, so walking and the routes agree on what fits through a gap. */
 const RADIUS = AGENT.radius;
@@ -89,6 +90,8 @@ export function Player({ venue, collider }: { venue: VenueConfig; collider: THRE
     const down = (e: KeyboardEvent) => {
       if (typing(e)) return;
       keys.current.add(e.code);
+      // In the arena these keys belong to the match (R reloads), and there is no overview to hide in.
+      if (playing) return;
       if (e.code === "KeyR") useApp.getState().reset();
       if (e.code === "KeyH") useApp.setState((s) => ({ helpOpen: !s.helpOpen }));
       if (e.code === "KeyV") toggleOverview();
@@ -189,6 +192,19 @@ export function Player({ venue, collider }: { venue: VenueConfig; collider: THRE
     }
     // The intro and the overview fly the camera themselves; the walker waits where it stands.
     if (view !== "walk" || playerView.flying) return;
+    if (playerView.warp) {
+      const w = playerView.warp;
+      playerView.warp = null;
+      body.position.set(w.x, w.y + eye, w.z);
+      body.velocity.set(0, 0, 0);
+      body.walk.set(0, 0, 0);
+      body.yaw = w.yaw;
+      body.pitch = 0;
+    }
+    if (playerView.kick) {
+      body.pitch = THREE.MathUtils.clamp(body.pitch + playerView.kick, -1.45, 1.45);
+      playerView.kick = 0;
+    }
     const bvh = (collider.geometry as THREE.BufferGeometry & { boundsTree?: MeshBVH }).boundsTree;
     const frameDt = Math.min(frameDelta, 0.05);
     const dt = frameDt / SUBSTEPS;
@@ -197,7 +213,7 @@ export function Player({ venue, collider }: { venue: VenueConfig; collider: THRE
     // Input → desired horizontal direction in world space.
     let fwd = 0;
     let side = 0;
-    if (!helpOpen) {
+    if (!helpOpen && !playerView.frozen) {
       if (k.has("KeyW") || k.has("ArrowUp")) fwd += 1;
       if (k.has("KeyS") || k.has("ArrowDown")) fwd -= 1;
       if (k.has("KeyD") || k.has("ArrowRight")) side += 1;

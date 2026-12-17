@@ -33,6 +33,7 @@
     "recast-navigation": "^0.44.0",
     "three": "^0.186.1",
     "three-mesh-bvh": "^0.9.16",
+    "trystero": "^0.27.0",
     "zustand": "^5.0.16"
   },
   "devDependencies": {

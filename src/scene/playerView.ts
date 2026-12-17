@@ -13,4 +13,10 @@ export const playerView = {
   eye: 1.6,
   /** A heading (radians) the walker should turn to, e.g. along a new route while the camera is away. */
   pendingYaw: null as number | null,
+  /** Arena (src/play): put the walker's feet here at once, facing this way (coming back into play). */
+  warp: null as { x: number; y: number; z: number; yaw: number } | null,
+  /** Arena: the walker stands still (knocked out, waiting to come back). */
+  frozen: false,
+  /** Arena: radians the view jumps up by on the next frame (the blaster's kick). */
+  kick: 0,
 };

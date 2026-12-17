@@ -4,6 +4,7 @@ import { isTouchDevice, toggleOverview, useApp, type Quality } from "../store";
 import { toggleEditMode } from "../poi/editorStore";
 import { loadVenueList, type VenueListing } from "../venue/loadVenue";
 import type { VenueConfig } from "../venue/types";
+import { playing } from "../play/mode";
 
 function requestWalk(canvas: HTMLCanvasElement | null) {
   useApp.setState({ helpOpen: false });
@@ -38,6 +39,12 @@ export function TopBar({ venue, isDemo }: { venue: VenueConfig; isDemo: boolean 
       {isDemo && <span className="chip chip-warn hidden sm:inline-flex">Demo layout, not a scan</span>}
       <div className="ml-auto flex items-center gap-1">
         <a className="chip" href="?import" title="Import a local GLB">Import GLB</a>
+        {/* The arena: meet friends inside this venue and play a match (src/play). */}
+        {!venue.local && (
+          <a href={playing ? `?venue=${venue.id}` : `?venue=${venue.id}&play`} target={playing ? undefined : "_blank"} rel="noopener" className="chip !border-[var(--route)] !font-semibold !text-[var(--route-fg)]" title={playing ? "Leave the arena and walk the venue" : "Arena: play a match here with friends"}>
+            {playing ? "Exit arena" : "Play"}
+          </a>
+        )}
         {/* The AR guide is its own page on the same venue (src/ar): the route drawn over the device's camera. It needs a scan. */}
         {!isDemo && !venue.local && (
           <a href={`?venue=${venue.id}&ar=1`} className="chip mr-1 !border-[var(--route)] !font-semibold !text-[var(--route-fg)]" title="AR guide: the route over your camera" aria-label="Open the AR guide">

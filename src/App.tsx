@@ -1,6 +1,7 @@
 import { ImportRoom } from "./ui/ImportRoom";
 import { VoiceGuide } from "./ui/VoiceGuide";
-import { Suspense, useCallback, useEffect, useState } from "react";
+import { Suspense, lazy, useCallback, useEffect, useState } from "react";
+import { playing } from "./play/mode";
 import { Canvas } from "@react-three/fiber";
 import * as THREE from "three";
 import { QUALITY_DPR, useApp } from "./store";
@@ -15,6 +16,8 @@ import { PoiEditorPanel } from "./ui/PoiEditorPanel";
 import { useDeepLink } from "./nav/useDeepLink";
 
 const importing = new URLSearchParams(location.search).has("import");
+// The arena (?play) is loaded only when asked for.
+const PlayHud = lazy(() => import("./play/PlayHud"));
 
 export default function App() {
   const [venue, setVenue] = useState<VenueConfig | null>(null);
@@ -76,8 +79,8 @@ export default function App() {
           <div className="flex items-start justify-between gap-3">
             <div className="flex min-w-0 flex-1 flex-wrap items-start gap-2">
               <TopBar venue={venue} isDemo={isDemo} />
-              {pois > 0 && <SearchButton />}
-              <TagPlacesButton venueId={venue.id} />
+              {pois > 0 && !playing && <SearchButton />}
+              {!playing && <TagPlacesButton venueId={venue.id} />}
             </div>
             <Minimap slice={slice} venue={venue} />
           </div>
@@ -90,14 +93,14 @@ export default function App() {
           <div className="mt-auto flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
             <div className="flex items-end gap-3">
               <Joystick />
-              <PoiCard />
+              {!playing && <PoiCard />}
             </div>
             <div className="sm:absolute sm:bottom-3 sm:left-1/2 sm:-translate-x-1/2">
-              <NavPanel />
+              {!playing && <NavPanel />}
             </div>
             <div className="hidden items-center gap-2 sm:flex">
-              <WalkHint />
-              <Fps />
+              {!playing && <WalkHint />}
+              {!playing && <Fps />}
             </div>
           </div>
           {view === "walk" && (
@@ -106,11 +109,16 @@ export default function App() {
         </div>
       )}
 
-      {venue && <FullscreenPrompt />}
-      {venue && <HelpOverlay canvas={canvas} venue={venue} />}
-      {venue && <SearchPalette />}
-      {venue && <NavShortcuts />}
-      {venue && <VoiceGuide venueName={venue.name} />}
+      {venue && !playing && <FullscreenPrompt />}
+      {venue && !playing && <HelpOverlay canvas={canvas} venue={venue} />}
+      {venue && !playing && <SearchPalette />}
+      {venue && !playing && <NavShortcuts />}
+      {venue && !playing && <VoiceGuide venueName={venue.name} />}
+      {venue && playing && (
+        <Suspense fallback={null}>
+          <PlayHud venue={venue} canvas={canvas} />
+        </Suspense>
+      )}
       <LoadingScreen />
       <ErrorScreen />
     </div>
