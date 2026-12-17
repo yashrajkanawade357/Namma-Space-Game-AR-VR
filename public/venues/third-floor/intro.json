@@ -1,0 +1,163 @@
+{
+ "zones": [
+  {
+   "poi": "lobby",
+   "title": "Lobby",
+   "sub": "Reception desk \u00b7 side counter \u00b7 glass wall",
+   "radius": 6.5,
+   "turn": 35,
+   "walk": 4.7
+  },
+  {
+   "poi": "lifts",
+   "title": "Lifts and stairs",
+   "sub": "Two lifts \u00b7 fire exit staircase \u00b7 hose cabinet",
+   "radius": 5.5,
+   "turn": 150,
+   "walk": 4.7
+  },
+  {
+   "poi": "toilet-corridor",
+   "title": "Washrooms",
+   "sub": "Gents \u00b7 ladies \u00b7 accessible \u00b7 electrical shaft",
+   "radius": 6.5,
+   "turn": 215,
+   "walk": 9
+  },
+  {
+   "poi": "corridor",
+   "title": "Long corridor",
+   "sub": "To the fire exit, the side passage and the hall",
+   "radius": 7.5,
+   "turn": 300,
+   "walk": 7.3
+  },
+  {
+   "poi": "seating",
+   "title": "Auditorium",
+   "sub": "102 seats in nine rows",
+   "radius": 8.5,
+   "turn": 40,
+   "value": 102,
+   "unit": "seats",
+   "label": "Seats in the hall",
+   "walk": 16.8
+  },
+  {
+   "poi": "stage",
+   "title": "Stage",
+   "sub": "Stage door \u00b7 steps \u00b7 curtain \u00b7 floor monitors",
+   "radius": 7.5,
+   "turn": 115,
+   "walk": 23.9
+  }
+ ],
+ "walk": {
+  "lobby": 4.7,
+  "corridor": 7.3,
+  "reception-desk": 6.4,
+  "side-counter": 6.7,
+  "stairs-west": 6.3,
+  "stairs-east": 10.7,
+  "glass-wall": 8.3,
+  "lifts": 4.7,
+  "staircase-door": 4,
+  "hose-cabinet": 4.9,
+  "waste-bins": 4,
+  "gents-washroom": 6.9,
+  "corridor-extinguisher": 6.4,
+  "corridor-fire-exit": 14,
+  "corridor-window": 15.6,
+  "side-passage": 14.9,
+  "toilet-corridor": 9,
+  "accessible-washroom": 8.9,
+  "ladies-washroom": 10.1,
+  "network-racks": 8.8,
+  "electrical-shaft": 10,
+  "electrical-panel": 12,
+  "toilet-corridor-window": 12.8,
+  "stage": 23.9,
+  "front-of-hall": 21.3,
+  "seating": 16.8,
+  "stage-steps": 19.4,
+  "side-door-left": 17.7,
+  "side-door-right": 22.2,
+  "stage-door": 22.9,
+  "riser": 26.1,
+  "back-panel": 26.7,
+  "side-panels-left": 24,
+  "side-panels-right": 28.1,
+  "curtain": 20.9,
+  "floor-monitors": 23.2,
+  "house-speakers": 19.5,
+  "subwoofer": 18.9,
+  "stage-screen": 22.8,
+  "stage-lights": 23.5,
+  "hall-spots": 21.1,
+  "power-board": 26.7,
+  "extinguisher-stage": 27.8,
+  "extinguisher-wing": 25.2
+ },
+ "totals": {
+  "area": 469,
+  "width": 30,
+  "depth": 31,
+  "places": 44,
+  "exits": 5,
+  "seats": 102
+ },
+ "views": [
+  {
+   "at": [
+    -4.6,
+    1.6,
+    2.2
+   ],
+   "look": [
+    0.3,
+    1.1,
+    1.0
+   ],
+   "label": "Lobby"
+  },
+  {
+   "at": [
+    -4.3,
+    1.6,
+    -3.3
+   ],
+   "look": [
+    -2.3,
+    1.3,
+    -9.5
+   ],
+   "label": "Long corridor"
+  },
+  {
+   "at": [
+    4.51,
+    2.25,
+    -8.24
+   ],
+   "look": [
+    8.28,
+    1.5,
+    -16.3
+   ],
+   "label": "Auditorium"
+  },
+  {
+   "at": [
+    8.28,
+    2.04,
+    -16.3
+   ],
+   "look": [
+    4.51,
+    1.2,
+    -8.24
+   ],
+   "label": "From the stage"
+  }
+ ]
+}

@@ -1,0 +1,201 @@
+/* The animated introduction (?intro): a dark stage, the venue as a hologram, and figures set beside it. */
+#intro {
+  position: fixed;
+  inset: 0;
+  background: radial-gradient(ellipse at 50% 55%, #0a1a30 0%, #050b14 62%, #02050a 100%);
+  overflow: hidden;
+  font-family: "Segoe UI", system-ui, sans-serif;
+  color: #e8f3ff;
+}
+#intro canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+#intro .hud {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  font-size: calc(min(100vw, 177.8vh) / 100);
+}
+#intro .brand {
+  position: absolute;
+  left: 3em;
+  top: 2.4em;
+  font-size: 1.15em;
+  letter-spacing: 0.06em;
+  color: #7fb6e6;
+}
+#intro .brand b {
+  color: #4fc49c;
+}
+#intro .step {
+  position: absolute;
+  right: 3em;
+  top: 2.4em;
+  font-size: 1.05em;
+  letter-spacing: 0.18em;
+  color: #7fb6e6;
+}
+#intro .num {
+  position: absolute;
+  left: 0.42em;
+  top: 0.82em;
+  font-size: 7em;
+  font-weight: 700;
+  line-height: 1;
+  color: #37b6ff;
+  text-shadow: 0 0 0.35em rgb(55 182 255 / 0.55);
+}
+#intro .title {
+  position: absolute;
+  left: 3em;
+  top: 13.4em;
+  font-size: 2.6em;
+  font-weight: 600;
+  left: 1.15em;
+  top: 5.3em;
+}
+#intro .sub {
+  position: absolute;
+  left: 3em;
+  top: 20.6em;
+  font-size: 1.2em;
+  color: #8fb3d4;
+  max-width: 26em;
+  line-height: 1.5;
+}
+#intro .panel {
+  position: absolute;
+  right: 3em;
+  top: 22%;
+  width: 21em;
+  padding: 1.3em 1.5em 1.4em;
+  border-left: 0.16em solid #37b6ff;
+  background: linear-gradient(90deg, rgb(20 60 110 / 0.5), rgb(10 30 60 / 0.12));
+}
+#intro .plabel {
+  font-size: 1.05em;
+  letter-spacing: 0.08em;
+  color: #9cc7ee;
+}
+#intro .pvalue {
+  margin-top: 0.1em;
+  font-size: 4.6em;
+  font-weight: 700;
+  line-height: 1.05;
+  color: #5fd0ff;
+  font-variant-numeric: tabular-nums;
+}
+#intro .pvalue span {
+  margin-left: 0.25em;
+  font-size: 0.32em;
+  font-weight: 500;
+  color: #9cc7ee;
+}
+#intro .chart {
+  display: block;
+  width: 100%;
+  height: 5.4em;
+  margin-top: 0.9em;
+}
+#intro .pfoot {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.5em 1em;
+  margin-top: 0.9em;
+  font-size: 0.95em;
+  color: #8fb3d4;
+}
+#intro .pfoot b {
+  display: block;
+  font-size: 1.35em;
+  color: #e8f3ff;
+  font-variant-numeric: tabular-nums;
+}
+#intro .legend {
+  position: absolute;
+  right: 3em;
+  top: 20%;
+  width: 19em;
+  font-size: 1.05em;
+  color: #9cc7ee;
+}
+#intro .legend div {
+  display: flex;
+  justify-content: space-between;
+  padding: 0.42em 0;
+  border-bottom: 1px solid rgb(90 150 210 / 0.25);
+}
+#intro .legend i {
+  font-style: normal;
+  color: #37b6ff;
+  margin-right: 0.8em;
+}
+#intro .legend b {
+  color: #e8f3ff;
+  font-variant-numeric: tabular-nums;
+}
+#intro .caption {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 7%;
+  text-align: center;
+  font-size: 2.3em;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-shadow: 0 0 0.6em rgb(55 182 255 / 0.7);
+}
+#intro .walk {
+  position: absolute;
+  left: 3em;
+  top: 2.2em;
+  font-size: 2em;
+  font-weight: 600;
+}
+#intro .walk b {
+  margin-left: 0.5em;
+  color: #ffb347;
+  font-size: 1.5em;
+}
+#intro .end {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  text-align: center;
+  background: #050b14;
+}
+#intro .end h1 {
+  margin: 0;
+  font-size: 7em;
+  font-weight: 700;
+}
+#intro .end h1 b {
+  color: #4fc49c;
+}
+#intro .end p {
+  margin: 0.5em 0 0;
+  font-size: 2em;
+  color: #9cc7ee;
+}
+#intro .end small {
+  display: block;
+  margin-top: 2.2em;
+  font-size: 1.35em;
+  letter-spacing: 0.08em;
+  color: #6f93b3;
+}
+
+/* The model passes behind the words: the edges of the picture are darkened so they stay readable. */
+#intro .shade {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(90deg, rgb(4 9 17 / 0.9) 0%, rgb(4 9 17 / 0.55) 18%, transparent 36%, transparent 68%, rgb(4 9 17 / 0.6) 84%, rgb(4 9 17 / 0.9) 100%);
+}
+#intro .walk {
+  text-shadow: 0 0.05em 0.5em rgb(0 0 0 / 0.85);
+}
