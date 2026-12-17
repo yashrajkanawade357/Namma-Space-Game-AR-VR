@@ -27,3 +27,5 @@ brag-output
 # Rebuilt test venues (test/capture/*/build.sh): never deployed.
 public/venues/*-test
 captures
+# The Android app's source (mobile/): repo-only, not part of the site.
+mobile
