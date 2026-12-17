@@ -19,4 +19,6 @@ export const playerView = {
   frozen: false,
   /** Arena: radians the view jumps up by on the next frame (the blaster's kick). */
   kick: 0,
+  /** Arena: how fast the view turns, as a fraction of normal (slower while looking through the scope). */
+  lookScale: 1,
 };

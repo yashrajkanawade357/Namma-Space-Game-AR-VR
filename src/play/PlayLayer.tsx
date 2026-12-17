@@ -4,7 +4,7 @@ import * as THREE from "three";
 import { useApp } from "../store";
 import type { VenueConfig } from "../venue/types";
 import { BLASTER } from "./rules";
-import { game, prepare, reload, tick, toggleMic, usePlay } from "./engine";
+import { game, prepare, reload, setScope, tick, toggleMic, usePlay } from "./engine";
 import { makeFigure, preloadCharacters, type Figure } from "./characters";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 
@@ -157,7 +157,8 @@ function Blaster() {
     const h = hand.current;
     if (!h) return;
     const ui = usePlay.getState();
-    h.visible = ui.entered && ui.alive && useApp.getState().view === "walk";
+    // Through the scope the rifle itself is out of sight.
+    h.visible = ui.entered && ui.alive && !ui.scoped && useApp.getState().view === "walk";
     if (!h.visible) return;
     const now = performance.now() / 1000;
     h.position.copy(camera.position);
@@ -224,9 +225,14 @@ function Tracers() {
   return <primitive object={pool.group} />;
 }
 
+/** The view's normal width in degrees (as the app sets it), and its width through the scope: about three times closer. */
+const VIEW_FOV = 75;
+const SCOPE_FOV = 24;
+
 /** Everything the arena adds to the scene: the other players, my rifle, the shots, and the match itself. */
 export default function PlayLayer({ venue, collider }: { venue: VenueConfig; collider: THREE.Mesh }) {
   const gl = useThree((s) => s.gl);
+  const camera = useThree((s) => s.camera);
   const ids = usePlay((s) => s.ids);
 
   useEffect(() => {
@@ -239,10 +245,17 @@ export default function PlayLayer({ venue, collider }: { venue: VenueConfig; col
     const typing = (e: KeyboardEvent) => e.target instanceof Element && !!e.target.closest("input, textarea, select");
     const inPlay = () => usePlay.getState().entered;
     const mouseDown = (e: MouseEvent) => {
-      if (e.button === 0 && document.pointerLockElement === el && inPlay()) game.firing = true;
+      if (document.pointerLockElement !== el || !inPlay()) return;
+      if (e.button === 0) game.firing = true;
+      // Hold the right button to look through the scope.
+      else if (e.button === 2) setScope(true);
     };
     const mouseUp = (e: MouseEvent) => {
       if (e.button === 0) game.firing = false;
+      else if (e.button === 2) setScope(false);
+    };
+    const noMenu = (e: Event) => {
+      if (inPlay()) e.preventDefault();
     };
     const keyDown = (e: KeyboardEvent) => {
       if (typing(e) || !inPlay()) return;
@@ -251,6 +264,8 @@ export default function PlayLayer({ venue, collider }: { venue: VenueConfig; col
         e.preventDefault();
         game.firing = true;
       } else if (e.code === "KeyR") reload();
+      // Z puts the scope up or down, for laptops without an easy right click.
+      else if (e.code === "KeyZ" && !e.repeat) setScope(!game.scoped);
       else if (e.code === "KeyT" && !e.repeat) void toggleMic();
       else if (e.code === "Tab") {
         e.preventDefault();
@@ -263,6 +278,7 @@ export default function PlayLayer({ venue, collider }: { venue: VenueConfig; col
     };
     const release = () => {
       game.firing = false;
+      setScope(false);
       usePlay.setState({ board: false });
     };
     const lockChange = () => {
@@ -270,6 +286,7 @@ export default function PlayLayer({ venue, collider }: { venue: VenueConfig; col
     };
     document.addEventListener("mousedown", mouseDown);
     document.addEventListener("mouseup", mouseUp);
+    document.addEventListener("contextmenu", noMenu);
     window.addEventListener("keydown", keyDown);
     window.addEventListener("keyup", keyUp);
     window.addEventListener("blur", release);
@@ -277,6 +294,7 @@ export default function PlayLayer({ venue, collider }: { venue: VenueConfig; col
     return () => {
       document.removeEventListener("mousedown", mouseDown);
       document.removeEventListener("mouseup", mouseUp);
+      document.removeEventListener("contextmenu", noMenu);
       window.removeEventListener("keydown", keyDown);
       window.removeEventListener("keyup", keyUp);
       window.removeEventListener("blur", release);
@@ -284,7 +302,24 @@ export default function PlayLayer({ venue, collider }: { venue: VenueConfig; col
     };
   }, [gl]);
 
-  useFrame((_, dt) => tick(Math.min(dt, 0.1)));
+  useFrame((_, dt) => {
+    tick(Math.min(dt, 0.1));
+    // The scope narrows the view; it eases in and out rather than snapping.
+    const cam = camera as THREE.PerspectiveCamera;
+    const want = game.scoped ? SCOPE_FOV : VIEW_FOV;
+    if (Math.abs(cam.fov - want) > 0.05) {
+      cam.fov += (want - cam.fov) * (1 - Math.exp(-18 * dt));
+      cam.updateProjectionMatrix();
+    }
+  });
+  useEffect(
+    () => () => {
+      const cam = camera as THREE.PerspectiveCamera;
+      cam.fov = VIEW_FOV;
+      cam.updateProjectionMatrix();
+    },
+    [camera],
+  );
 
   return (
     <>

@@ -72,7 +72,8 @@ type Ev =
   | { t: "s"; by: string; a: number[]; b: number[]; c: number }
   | { t: "h"; to: string; by: string; d: number; hd: number }
   | { t: "d"; id: string; by: string; vn: string; kn: string }
-  | { t: "w"; id: string; n: string };
+  | { t: "w"; id: string; n: string }
+  | { t: "r"; id: string; n: string; first: number };
 
 export interface RosterRow {
   id: string;
@@ -106,7 +107,9 @@ interface PlayUi {
   reloading: boolean;
   alive: boolean;
   killedBy: string | null;
-  feed: { key: number; text: string; mine: boolean }[];
+  feed: { key: number; text: string; mine: boolean; at: number }[];
+  /** Looking through the rifle's scope: zoomed in, steadier, slower to turn. */
+  scoped: boolean;
   /** Bumped when my pulse lands (the crosshair flashes) and when I am hit (the edges flash). */
   hitToken: number;
   hurtToken: number;
@@ -154,6 +157,7 @@ export const usePlay = create<PlayUi>(() => ({
   winner: null,
   board: false,
   mic: false,
+  scoped: false,
 }));
 
 export const MAX_BOTS = 4;
@@ -178,6 +182,7 @@ export const game = {
   /** The bots this browser is running, when it is the host. */
   brains: new Map<string, Brain>(),
   firing: false,
+  scoped: false,
   ammo: BLASTER.magazine,
   reloadUntil: 0,
   nextShot: 0,
@@ -251,8 +256,10 @@ export function leave() {
   game.fighters.clear();
   game.brains.clear();
   game.firing = false;
+  game.scoped = false;
+  playerView.lookScale = 1;
   playerView.frozen = false;
-  usePlay.setState({ phase: "lobby", room: null, entered: false, mic: false, roster: [], ids: [], peers: 0, winner: null, error: null });
+  usePlay.setState({ scoped: false, phase: "lobby", room: null, entered: false, mic: false, roster: [], ids: [], peers: 0, winner: null, error: null });
 }
 
 /** Voice chat: my microphone on or off. The browser asks for permission the first time. */
@@ -296,12 +303,22 @@ export function chooseCharacter(model: number) {
 export function enter() {
   if (!game.net || usePlay.getState().entered) return;
   usePlay.setState({ entered: true });
-  respawnMe();
+  respawnMe(true);
+}
+
+/** The scope: up to the eye or down. Only while standing in the match. */
+export function setScope(on: boolean) {
+  on = on && game.me.alive && usePlay.getState().entered && !game.winner;
+  if (on === game.scoped) return;
+  game.scoped = on;
+  playerView.lookScale = on ? 0.35 : 1;
+  if (on) sfx.scope();
+  usePlay.setState({ scoped: on });
 }
 
 const opponentsOf = (id: string) => [game.me, ...game.fighters.values()].filter((f) => f.id !== id && f.alive);
 
-function respawnMe() {
+function respawnMe(first = false) {
   const me = game.me;
   const spot = game.spawns.length ? pickSpawn(game.spawns, opponentsOf(me.id)) : null;
   if (spot) {
@@ -316,6 +333,9 @@ function respawnMe() {
   game.bloom = 0;
   playerView.frozen = false;
   usePlay.setState({ hp: me.hp, ammo: game.ammo, reloading: false, alive: true, killedBy: null });
+  if (!first) sfx.revive();
+  // Everyone is told: "Yashraj revived".
+  emit({ t: "r", id: me.id, n: me.name, first: first ? 1 : 0 });
 }
 
 export function reload() {
@@ -346,7 +366,9 @@ function shoot(now: number) {
   _d.set(0, 0, -1).applyQuaternion(playerView.quaternion);
   _right.set(1, 0, 0).applyQuaternion(playerView.quaternion);
   _up.set(0, 1, 0).applyQuaternion(playerView.quaternion);
-  _d.addScaledVector(_right, (Math.random() - 0.5) * game.bloom).addScaledVector(_up, (Math.random() - 0.5) * game.bloom).normalize();
+  // Through the scope the rifle is held steadier.
+  const stray = game.bloom * (game.scoped ? 0.2 : 1);
+  _d.addScaledVector(_right, (Math.random() - 0.5) * stray).addScaledVector(_up, (Math.random() - 0.5) * stray).normalize();
 
   let reach = wallAt(_o, _d);
   let struck: { f: Fighter; head: boolean } | null = null;
@@ -364,7 +386,7 @@ function shoot(now: number) {
 
   game.ammo--;
   game.nextShot = now + BLASTER.interval;
-  game.bloom = Math.min(0.035, game.bloom + 0.006);
+  game.bloom = Math.min(0.035, game.bloom + (game.scoped ? 0.003 : 0.006));
   game.shotAt = now;
   playerView.kick += 0.0035;
   sfx.shot(1);
@@ -391,7 +413,8 @@ function handle(ev: Ev, local: boolean) {
     tr.born = now;
     const f = get(String(ev.by));
     if (f) f.firedAt = now;
-    if (ev.by !== me.id) sfx.shot(Math.max(0, 1 - tr.a.distanceTo(playerView.position) / 22) * 0.8);
+    // Others' shots are heard only once I am in the match, not from the room panel.
+    if (ev.by !== me.id && usePlay.getState().entered) sfx.shot(Math.max(0, 1 - tr.a.distanceTo(playerView.position) / 22) * 0.8);
   } else if (ev.t === "h") {
     const victim = get(String(ev.to));
     if (victim) victim.hurtAt = now;
@@ -414,6 +437,7 @@ function handle(ev: Ev, local: boolean) {
         playerView.frozen = true;
         const by = get(String(ev.by));
         sfx.out();
+        setScope(false);
         usePlay.setState({ alive: false, killedBy: by?.name ?? "someone" });
         emit({ t: "d", id: me.id, by: String(ev.by), vn: me.name, kn: by?.name ?? "someone" });
       }
@@ -438,7 +462,7 @@ function handle(ev: Ev, local: boolean) {
     if (victim && victim !== me) victim.alive = false;
     const mine = ev.by === me.id || ev.id === me.id;
     const text = `${String(ev.kn).slice(0, 16)} knocked out ${String(ev.vn).slice(0, 16)}`;
-    usePlay.setState((s) => ({ feed: [...s.feed.slice(-4), { key: ++feedKey, text, mine }] }));
+    usePlay.setState((s) => ({ feed: [...s.feed.slice(-4), { key: ++feedKey, text, mine, at: now }] }));
     rosterDirty = true;
     let scorer: Fighter | undefined;
     if (ev.by === me.id && ev.id !== me.id) {
@@ -449,7 +473,13 @@ function handle(ev: Ev, local: boolean) {
       scorer.kills++;
       if (scorer.kills >= FRAG_LIMIT && !game.winner) emit({ t: "w", id: scorer.id, n: scorer.name });
     }
+  } else if (ev.t === "r") {
+    const who = get(String(ev.id));
+    if (who && who !== me) who.alive = true;
+    const text = `${String(ev.n).slice(0, 16)} ${ev.first ? "joined the match" : "revived"}`;
+    usePlay.setState((s) => ({ feed: [...s.feed.slice(-4), { key: ++feedKey, text, mine: ev.id === me.id, at: now }] }));
   } else if (ev.t === "w") {
+    setScope(false);
     game.winner = String(ev.n).slice(0, 16);
     game.resetAt = now + ROUND_BREAK;
     game.firing = false;
@@ -705,9 +735,11 @@ export function tick(dt: number) {
       .map((f) => ({ id: f.id, name: f.name, hue: f.hue, kills: f.kills, deaths: f.deaths, bot: f.bot, alive: f.alive, me: f === me }))
       .sort((a, b) => b.kills - a.kills || a.deaths - b.deaths);
     const ids = [...game.fighters.keys()].sort();
-    usePlay.setState({ roster, peers: net.peers().length, ...(ids.join() === ui.ids.join() ? {} : { ids }) });
+    // Messages fade from the list after a few seconds.
+    const feed = ui.feed.filter((f) => now - f.at < 7);
+    usePlay.setState({ roster, peers: net.peers().length, ...(ids.join() === ui.ids.join() ? {} : { ids }), ...(feed.length === ui.feed.length ? {} : { feed }) });
   }
 }
 
 // For the tests that drive two browsers, and for poking at a match from the console.
-(window as unknown as { __play?: unknown }).__play = { game, usePlay, join, enter, leave, portrait, clearShot, CHARACTERS };
+(window as unknown as { __play?: unknown }).__play = { game, usePlay, join, enter, leave, portrait, clearShot, setScope, CHARACTERS };

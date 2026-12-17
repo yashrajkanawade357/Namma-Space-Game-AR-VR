@@ -100,8 +100,8 @@ export function Player({ venue, collider }: { venue: VenueConfig; collider: THRE
     const blur = () => keys.current.clear();
 
     const look = (dx: number, dy: number, speed: number) => {
-      body.yaw -= dx * speed;
-      body.pitch = THREE.MathUtils.clamp(body.pitch - dy * speed, -1.45, 1.45);
+      body.yaw -= dx * speed * playerView.lookScale;
+      body.pitch = THREE.MathUtils.clamp(body.pitch - dy * speed * playerView.lookScale, -1.45, 1.45);
     };
     const onMouseMove = (e: MouseEvent) => {
       if (document.pointerLockElement === el) look(e.movementX, e.movementY, LOOK_SPEED);

@@ -92,3 +92,28 @@
   user-select: none;
   -webkit-user-select: none;
 }
+
+/* Looking through the scope: everything outside the glass is dark, with a fine cross to aim by. */
+.play-scope {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(circle at center, transparent 0, transparent 37vh, rgb(0 0 0 / 0.55) 37.3vh, rgb(0 0 0 / 0.97) 38vh);
+}
+.play-scope::before,
+.play-scope::after {
+  content: "";
+  position: absolute;
+  background: rgb(8 8 8 / 0.85);
+}
+.play-scope::before {
+  left: calc(50% - 37vh);
+  right: calc(50% - 37vh);
+  top: calc(50% - 0.75px);
+  height: 1.5px;
+}
+.play-scope::after {
+  top: calc(50% - 37vh);
+  bottom: calc(50% - 37vh);
+  left: calc(50% - 0.75px);
+  width: 1.5px;
+}

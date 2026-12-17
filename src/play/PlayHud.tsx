@@ -4,7 +4,7 @@ import { playerView } from "../scene/playerView";
 import type { VenueConfig } from "../venue/types";
 import { invitedRoom } from "./mode";
 import { BLASTER, FRAG_LIMIT, FULL_HEALTH, roomCode } from "./rules";
-import { MAX_BOTS, chooseCharacter, enter, game, join, leave, reload, rename, toggleMic, usePlay } from "./engine";
+import { MAX_BOTS, chooseCharacter, enter, game, join, leave, reload, rename, setScope, toggleMic, usePlay } from "./engine";
 import { CHARACTERS } from "./characters";
 import { wakeSound } from "./sound";
 import "./play.css";
@@ -34,6 +34,7 @@ const CONTROLS: [string, string][] = [
   ["W A S D", "Move"],
   ["Mouse", "Aim"],
   ["Click / Space", "Fire"],
+  ["Right click / Z", "Scope"],
   ["R", "Reload"],
   ["T", "Voice on or off"],
   ["Tab", "Scores"],
@@ -242,6 +243,7 @@ function MatchHud({ onMenu }: { onMenu: () => void }) {
   const board = usePlay((s) => s.board);
   const roster = usePlay((s) => s.roster);
   const mic = usePlay((s) => s.mic);
+  const scoped = usePlay((s) => s.scoped);
   const solo = usePlay((s) => s.solo);
   const room = usePlay((s) => s.room);
   const touch = isTouchDevice();
@@ -254,6 +256,7 @@ function MatchHud({ onMenu }: { onMenu: () => void }) {
   return (
     <div className="pointer-events-none absolute inset-0 z-20 select-none">
       {hurtToken > 0 && <div key={"u" + hurtToken} className="play-hurt" />}
+      {scoped && alive && <div className="play-scope" />}
       {hitToken > 0 && <div key={"h" + hitToken} className="play-hit" />}
 
       <div className="play-glass absolute left-1/2 top-16 flex -translate-x-1/2 items-center gap-3 px-3 py-1.5 text-[12px]">
@@ -300,6 +303,9 @@ function MatchHud({ onMenu }: { onMenu: () => void }) {
         <div className="pointer-events-auto absolute bottom-28 right-5 flex flex-col items-center gap-3">
           <button type="button" className="play-glass px-3 py-1.5 text-[12px]" onClick={() => reload()}>
             Reload
+          </button>
+          <button type="button" className="play-glass px-3 py-1.5 text-[12px]" aria-pressed={scoped} onClick={() => setScope(!scoped)}>
+            {scoped ? "Scope off" : "Scope"}
           </button>
           <button type="button" className="play-fire" onPointerDown={fire(true)} onPointerUp={fire(false)} onPointerCancel={fire(false)} onPointerLeave={fire(false)}>
             FIRE
